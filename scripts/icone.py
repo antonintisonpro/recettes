@@ -3,7 +3,7 @@ from PIL import Image, ImageDraw
 import math
 def bez(p0,p1,p2,p3,n=80):
     return [tuple((1-t)**3*p0[i]+3*(1-t)**2*t*p1[i]+3*(1-t)*t**2*p2[i]+t**3*p3[i] for i in range(2)) for t in [k/n for k in range(n+1)]]
-FOND="#efe3cf"; ROUGE="#e4572e"; ROUGE_F="#c8431d"; BOIS="#a8743f"; BOIS_F="#7f5226"; POT="#ffffff"; POT_B="#e0cfb3"; ACIER="#8d8a85"
+FOND="#efe3cf"; ROUGE="#de8a57"; ROUGE_F="#c2703f"; BOIS="#a8743f"; BOIS_F="#7f5226"; POT="#ffffff"; POT_B="#e0cfb3"; ACIER="#8d8a85"
 def icone(S):
     k=4; T=S*k; im=Image.new("RGB",(T,T),FOND); d=ImageDraw.Draw(im)
     u=T/136; ox=T/2-58*u; oy=T/2-60*u
@@ -23,7 +23,7 @@ def icone(S):
     ell(52,34,5.5,4.5,ROUGE_F)
     rr(12,46,92,54,4,ROUGE)
     rr(18,52,86,96,14,ROUGE)
-    rr(25,60,30,82,2.5,"#ee8061")
+    rr(25,60,30,82,2.5,"#eaa77c")
     seg((80,98),(75,56),BOIS,4.5); ell(74.2,49,5,8,BOIS,math.radians(-6))
     seg((88,98),(91,58),BOIS_F,4.5); rr(86.5,40,96.5,58,4,BOIS_F)
     ang=math.radians(8)
