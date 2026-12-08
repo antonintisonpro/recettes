@@ -166,8 +166,13 @@ function profil(r) {
 // ---------- Photos (Wikimedia Commons, libres de droits) ----------
 const photos = LS.get("photos", {});
 const enCours = {};
+const urlOk = (u) => /^https:\/\//.test(u || "") || /^data:image\/(jpeg|png|webp);base64,/.test(u || "");
 function photoPour(r) {
-  if (r.photo) return Promise.resolve({ url: r.photo, page: r.source });
+  if (r.photo) return Promise.resolve({ url: r.photo, page: /^https:/.test(r.photo) ? r.source : null });
+  if (r.pf) return Promise.resolve({
+    url: "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(r.pf) + "?width=640",
+    page: "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(r.pf.replace(/ /g, "_")), commons: true });
+  if (!r.ia && !r.importe) return Promise.resolve(null);
   const cle = r.img || r.t;
   if (photos[cle] !== undefined) return Promise.resolve(photos[cle]);
   if (enCours[cle]) return enCours[cle];
@@ -186,7 +191,7 @@ const io = new IntersectionObserver((ents) => {
 function poserPhoto(el) {
   const r = trouver(el.dataset.id); if (!r) return;
   photoPour(r).then((p) => {
-    if (p && /^https:\/\//.test(p.url)) { el.style.backgroundImage = `url("${p.url.replace(/"/g, "%22")}")`; el.classList.add("chargee"); }
+    if (p && urlOk(p.url)) { el.style.backgroundImage = `url("${p.url.replace(/"/g, "%22")}")`; el.classList.add("chargee"); }
   });
 }
 
@@ -255,7 +260,9 @@ function filtrer() {
   const mots = norm(F.q).split(/\s+/).filter(Boolean);
   const mois = today().slice(0, 7);
   const H = histo();
+  const exclus = norm(LS.get("exclus", "")).split(/[,;]+/).map((x) => x.trim()).filter((x) => x.length > 1);
   let l = toutes().filter((r) => {
+    if (exclus.length && exclus.some((x) => texteRecherche(r).includes(x))) return false;
     if (F.cat && r.cat !== F.cat) return false;
     if (F.mode && !(r.modes || []).includes(F.mode)) return false;
     if (F.viande && !profil(r).v.includes(F.viande)) return false;
@@ -337,7 +344,8 @@ function tableNut(r, n) {
 }
 function ouvrirFiche(id) {
   const r = trouver(id); if (!r) return;
-  fiche = { r, n: LS.get("personnes", 2), mode: (r.modes || [])[0], qa: [] };
+  const pref = LS.get("appareil", "");
+  fiche = { r, n: LS.get("personnes", 2), mode: (r.modes || []).includes(pref) ? pref : (r.modes || [])[0], qa: [] };
   rendreFiche();
   $("#fiche").hidden = false;
   $("#fiche .fiche-int").scrollTop = 0;
@@ -360,11 +368,11 @@ function rendreFiche() {
     <div class="photo" id="f-photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}</div>
     <div class="contenu">
       <h2>${esc(r.t)}</h2>
-      <p class="credit" id="f-credit">${r.ia ? "Recette créée par l'IA à partir de ton frigo." : ""}</p>
+      <p class="credit" id="f-credit">${r.ajout ? "Recette ajoutée depuis un réseau social et mise au propre par l'IA : vérifie les quantités." : r.ia ? "Recette créée par l'IA à partir de ton frigo." : ""}</p>
       ${nonGardee ? "" : `<p class="derniere ${h ? "" : "jamais"}">${h ? `Dernière fois : le ${dateLongue(h.last)} (${ilYa(h.last)}) · faite ${h.n} fois` : "Jamais faite pour l'instant"}</p>`}
       <div class="boutons deux" style="margin-top:12px">
         ${nonGardee ? `<button class="principal" id="b-garder">Garder dans nos recettes</button>` : `<button class="secondaire" id="b-fav">${fav ? "♥ Dans les favoris" : "♡ Ajouter aux favoris"}</button>`}
-        ${nonGardee ? `<button class="secondaire" id="b-autre">Une autre idée</button>` : `<button class="${fait ? "principal" : "secondaire"}" id="b-fait">${fait ? "✓ Faite aujourd'hui" : "Je l'ai faite aujourd'hui"}</button>`}
+        ${nonGardee ? `<button class="secondaire" id="b-autre">${r.ajout ? "Recommencer" : "Une autre idée"}</button>` : `<button class="${fait ? "principal" : "secondaire"}" id="b-fait">${fait ? "✓ Faite aujourd'hui" : "Je l'ai faite aujourd'hui"}</button>`}
       </div>
       <div class="bloc"><h3>Combien de personnes vont manger ?</h3>
         <div class="portions"><button id="moins" aria-label="Moins">−</button><strong>${n}</strong><button id="plus" aria-label="Plus">+</button><span>${n > 1 ? "personnes" : "personne"}</span>${r.tps ? `<span style="margin-left:auto;color:var(--doux)">${r.tps} min</span>` : ""}</div>
@@ -386,7 +394,7 @@ function rendreFiche() {
   $("#fiche .fiche-int").scrollTop = scroll;
   const ph = $("#f-photo");
   photoPour(r).then((p) => {
-    if (!p || !/^https:\/\//.test(p.url) || !fiche || fiche.r !== r) return;
+    if (!p || !urlOk(p.url) || !fiche || fiche.r !== r) return;
     ph.style.backgroundImage = `url("${p.url.replace(/"/g, "%22")}")`; ph.classList.add("chargee");
     if (p.commons && p.page && !r.ia) $("#f-credit").innerHTML = `Photo d'illustration : <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
   });
@@ -403,7 +411,7 @@ function rendreFiche() {
     delete iaTemp[r.id]; cacheToutes = null; toast("Recette gardée");
     const g = trouver(r.id); if (g) { fiche.r = g; rendreFiche(); }
   };
-  if ($("#b-autre")) $("#b-autre").onclick = () => { fermerFiche(); genererIA(); };
+  if ($("#b-autre")) $("#b-autre").onclick = () => { fermerFiche(); if (r.ajout) ouvrirAjout(); else genererIA(); };
   $("#qa-form").onsubmit = (e) => { e.preventDefault(); poserQuestion($("#qa-txt").value.trim()); };
 }
 
@@ -532,8 +540,9 @@ function clicGrille(e) {
 ["#liste-recettes", "#liste-favoris", "#liste-ia"].forEach((s) => ($(s).onclick = clicGrille));
 
 // ---------- Frigo (IA) ----------
-let frN = LS.get("personnes", 2), frMode = "air", frCat = "sale";
+let frN = LS.get("personnes", 2), frMode = LS.get("appareil", "") || "air", frCat = "sale";
 $("#fr-n").textContent = frN;
+$$("#frigo-mode button").forEach((b) => b.classList.toggle("on", b.dataset.v === frMode));
 $("#fr-moins").onclick = () => { frN = Math.max(1, frN - 1); $("#fr-n").textContent = frN; };
 $("#fr-plus").onclick = () => { frN = Math.min(12, frN + 1); $("#fr-n").textContent = frN; };
 function chipsSimples(sel, cb) { $$(sel + " button").forEach((b) => (b.onclick = () => { $$(sel + " button").forEach((x) => x.classList.toggle("on", x === b)); cb(b.dataset.v); })); }
@@ -594,7 +603,7 @@ function vue(n) {
   $$(".vue").forEach((v) => v.classList.toggle("active", v.id === "v-" + n));
   $$(".onglets button").forEach((b) => b.classList.toggle("on", b.dataset.vue === n));
   $("#titre").textContent = TITRES[n];
-  $("#b-select").style.visibility = ["recettes", "favoris", "frigo"].includes(n) ? "visible" : "hidden";
+  $("#b-select").style.display = ["recettes", "favoris", "frigo"].includes(n) ? "" : "none";
   window.scrollTo(0, 0);
 }
 $$(".onglets button").forEach((b) => (b.onclick = () => vue(b.dataset.vue)));
@@ -726,8 +735,108 @@ $("#v-pave").onclick = (e) => {
 };
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") cacheDepuis = Date.now();
-  else if (deverrouille && cacheDepuis && Date.now() - cacheDepuis > 2 * 60 * 1000) verrouiller();
+  else { const d = LS.get("delaiVerrou", 2); if (d > 0 && deverrouille && cacheDepuis && Date.now() - cacheDepuis > d * 60 * 1000) verrouiller(); }
 });
+
+// ---------- Panneau (réglages, ajout de recette) ----------
+function ouvrirPanneau(html) { $("#panneau-contenu").innerHTML = html; $("#panneau").hidden = false; document.body.style.overflow = "hidden"; $("#panneau .fiche-int").scrollTop = 0; }
+function fermerPanneau() { $("#panneau").hidden = true; if (!fiche) document.body.style.overflow = ""; }
+$("#fermer-p").onclick = fermerPanneau;
+$("#panneau").onclick = (e) => { if (e.target.id === "panneau") fermerPanneau(); };
+
+// Ajouter une recette vue sur Instagram, TikTok…
+function reduireImage(fichier, max, qualite) {
+  return new Promise((ok, ko) => {
+    const img = new Image(), url = URL.createObjectURL(fichier);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL("image/jpeg", qualite));
+    };
+    img.onerror = ko; img.src = url;
+  });
+}
+let ajoutImage = null, ajoutPhoto = null;
+function ouvrirAjout() {
+  ajoutImage = ajoutPhoto = null;
+  ouvrirPanneau(`<div class="contenu"><h2>Ajouter une recette</h2>
+    <p class="aide">Vue sur Instagram, TikTok, YouTube ou chez quelqu'un : l'IA la met au propre avec ingrédients, étapes et valeurs nutritionnelles.</p>
+    <ol class="etapes petit">
+      <li>Sur la vidéo, fais une <b>capture d'écran</b> du moment où la recette est écrite (ou de la description).</li>
+      <li>Et/ou <b>copie la description</b> et colle-la ci-dessous. Tu peux aussi <b>dicter</b> la recette avec le micro du clavier.</li>
+    </ol>
+    <label class="bouton-fichier secondaire">📷 Ajouter une capture ou une photo<input type="file" id="aj-img" accept="image/*" hidden></label>
+    <div id="aj-apercu" class="apercu" hidden></div>
+    <textarea id="aj-txt" rows="6" placeholder="Colle ou dicte la recette ici (ingrédients, quantités, étapes…)"></textarea>
+    <input id="aj-lien" class="champ" placeholder="Lien de la vidéo (facultatif)" autocomplete="off" inputmode="url">
+    <button id="aj-go" class="principal large">Créer la fiche</button>
+    <p id="aj-etat" class="aide"></p></div>`);
+  $("#aj-img").onchange = async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      ajoutImage = await reduireImage(f, 1100, 0.75); ajoutPhoto = await reduireImage(f, 640, 0.7);
+      $("#aj-apercu").hidden = false; $("#aj-apercu").innerHTML = `<img src="${ajoutPhoto}" alt="">`;
+    } catch { toast("Image illisible"); }
+  };
+  $("#aj-go").onclick = async () => {
+    const texte = $("#aj-txt").value.trim(), lien = $("#aj-lien").value.trim();
+    if (!texte && !ajoutImage) return toast("Ajoute une capture ou colle la recette");
+    const b = $("#aj-go"); b.disabled = true;
+    $("#aj-etat").innerHTML = `<span class="chargement"></span>L'IA lit la recette… (10 à 40 secondes)`;
+    try {
+      const { recette } = await api("/api/ajout", { texte, lien, image: ajoutImage });
+      if (ajoutPhoto) recette.photo = ajoutPhoto;
+      iaTemp[recette.id] = recette; nutrition(recette);
+      fermerPanneau(); ouvrirFiche(recette.id);
+    } catch (e) { $("#aj-etat").textContent = "Ça n'a pas marché : " + e.message + ". Réessaie."; }
+    finally { b.disabled = false; }
+  };
+}
+$("#b-ajout").onclick = ouvrirAjout;
+
+// Réglages
+async function ouvrirReglages() {
+  const fid = !!LS.get("faceid", null), dispo = await faceIDDispo();
+  const pers = LS.get("personnes", 2), app = LS.get("appareil", ""), delai = LS.get("delaiVerrou", 2);
+  ouvrirPanneau(`<div class="contenu reglages"><h2>Paramètres</h2>
+    <h3>Profil</h3>
+    <div class="ligne-r"><span>Je suis</span><div class="chips" id="r-qui">${["Antonin", "Léa"].map((x) => `<button data-v="${x}" class="${x === moi ? "on" : ""}">${x}</button>`).join("")}</div></div>
+    <div class="ligne-r"><span>Personnes par défaut</span><div class="portions"><button id="r-moins">−</button><strong id="r-n">${pers}</strong><button id="r-plus">+</button></div></div>
+    <div class="ligne-r col"><span>Appareil préféré</span><div class="chips" id="r-app">${[["", "Aucun"], ...Object.entries(MODES)].map(([k, v]) => `<button data-v="${k}" class="${k === app ? "on" : ""}">${v}</button>`).join("")}</div></div>
+    <div class="ligne-r col"><span>Ingrédients à ne jamais proposer</span><input id="r-exclus" class="champ" value="${esc(LS.get("exclus", ""))}" placeholder="ex. champignons, chorizo"><small class="aide">Séparés par des virgules. Les recettes qui en contiennent sont masquées.</small></div>
+    <h3>Sécurité</h3>
+    <div class="ligne-r"><span>Face ID</span>${dispo ? `<button id="r-faceid" class="mini ${fid ? "on" : ""}">${fid ? "Activé" : "Désactivé"}</button>` : `<small class="aide">Indisponible sur cet appareil</small>`}</div>
+    <div class="ligne-r col"><span>Verrouiller l'appli</span><div class="chips" id="r-delai">${[[2, "Après 2 min"], [10, "Après 10 min"], [0, "Seulement au lancement"]].map(([k, v]) => `<button data-v="${k}" class="${k === delai ? "on" : ""}">${v}</button>`).join("")}</div></div>
+    <div class="ligne-r col"><span>Changer le code famille</span>
+      <div class="ajout"><input id="r-ancien" type="password" inputmode="numeric" maxlength="4" placeholder="Ancien"><input id="r-nouveau" type="password" inputmode="numeric" maxlength="4" placeholder="Nouveau"><button id="r-code">OK</button></div>
+      <small class="aide">Le nouveau code sera demandé sur l'autre téléphone.</small></div>
+    <h3>Appli</h3>
+    <button id="r-photos" class="secondaire large">Vider le cache des photos</button>
+    <button id="r-maj" class="secondaire large">Rechercher une mise à jour</button>
+    <p class="aide">${toutes().length} recettes · ${attente.length ? attente.length + " modification(s) en attente d'envoi" : "tout est synchronisé"}</p></div>`);
+  $$("#r-qui button").forEach((b) => (b.onclick = () => { moi = b.dataset.v; LS.set("moi", moi); $$("#r-qui button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  const majN = (d) => { const n = Math.min(12, Math.max(1, LS.get("personnes", 2) + d)); LS.set("personnes", n); selN = n; $("#r-n").textContent = n; };
+  $("#r-moins").onclick = () => majN(-1); $("#r-plus").onclick = () => majN(1);
+  $$("#r-app button").forEach((b) => (b.onclick = () => { LS.set("appareil", b.dataset.v); $$("#r-app button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $$("#r-delai button").forEach((b) => (b.onclick = () => { LS.set("delaiVerrou", +b.dataset.v); $$("#r-delai button").forEach((x) => x.classList.toggle("on", x === b)); }));
+  $("#r-exclus").onchange = (e) => { LS.set("exclus", e.target.value); rendreGrilles(); toast("Préférence enregistrée"); };
+  if ($("#r-faceid")) $("#r-faceid").onclick = async () => {
+    if (LS.get("faceid", null)) { LS.set("faceid", null); LS.set("faceid-non", true); toast("Face ID désactivé"); }
+    else { LS.set("faceid-non", false); await activerFaceID(); }
+    ouvrirReglages();
+  };
+  $("#r-code").onclick = async () => {
+    const a = $("#r-ancien").value, n = $("#r-nouveau").value;
+    if (a !== pin) return toast("Ancien code incorrect");
+    if (!/^\d{4}$/.test(n)) return toast("Le nouveau code doit faire 4 chiffres");
+    try { await api("/api/pin", { nouveau: n }); pin = n; LS.set("pin", n); toast("Code famille changé"); $("#r-ancien").value = $("#r-nouveau").value = ""; }
+    catch { toast("Impossible de changer le code sans réseau"); }
+  };
+  $("#r-photos").onclick = async () => { localStorage.removeItem("photos"); try { await caches.delete("photos"); } catch {} toast("Cache des photos vidé"); };
+  $("#r-maj").onclick = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {} location.reload(); };
+}
+$("#b-reglages").onclick = ouvrirReglages;
 
 // ---------- Démarrage ----------
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});

@@ -210,6 +210,69 @@ Type : ${cat}. Appareil de cuisson : ${MODES_IA[mode]}.${mode === "mc" ? " Écri
   };
 }
 
+// ---------- Recette vue sur Instagram / TikTok : texte collé ou dicté, et/ou capture d'écran ----------
+async function texteDeCapture(env, dataUrl) {
+  const b64 = String(dataUrl || "").split(",")[1];
+  if (!b64) return "";
+  const octets = [...Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))];
+  const modele = "@cf/meta/llama-3.2-11b-vision-instruct";
+  const demande = { messages: [{ role: "user", content: "Recopie tout le texte visible sur cette image (titre, ingrédients avec quantités, étapes). Si c'est un plat sans texte, décris précisément le plat et ses ingrédients visibles. Réponds en français." }], image: octets, max_tokens: 900 };
+  try {
+    const r = await env.AI.run(modele, demande);
+    return String(r.response || "");
+  } catch (e) {
+    if (/agree/i.test(String(e && e.message))) {
+      await env.AI.run(modele, { prompt: "agree" }).catch(() => {});
+      const r = await env.AI.run(modele, demande);
+      return String(r.response || "");
+    }
+    throw e;
+  }
+}
+
+async function recetteDepuisTexte(env, body) {
+  let texte = String(body.texte || "").slice(0, 4000);
+  if (body.image) {
+    const lu = await texteDeCapture(env, body.image).catch(() => "");
+    if (lu) texte += "\n\n[Texte lu sur la capture d'écran]\n" + lu.slice(0, 3000);
+  }
+  if (texte.trim().length < 10) throw new Error("Colle ou dicte la recette, ou ajoute une capture d'écran");
+  const sys = `Tu transformes une recette vue sur un réseau social (texte brouillon, collé ou dicté, parfois lu sur une capture) en fiche recette propre, en français.
+Garde les ingrédients et quantités indiqués ; si une quantité manque, mets une quantité raisonnable. Complète les étapes manquantes de façon réaliste. Indique les appareils possibles parmi : mc (Monsieur Cuisine), air (air fryer), four, poele, sans. Donne pour chaque appareil indiqué ses étapes de cuisson (format Monsieur Cuisine : « durée / température / sens inverse / vitesse »).
+Réponds UNIQUEMENT avec un objet JSON valide :
+{"t":"titre","cat":"sale ou sucre","p":nombre_de_portions,"tps":minutes,"tags":["mot"],"img":"nom du plat en anglais","ing":[["Nom",quantité_nombre,"unité","rayon"]],"prep":["étape commune"],"c":{"four":["étape"]}}
+Unités : g, ml, pc, cs, cc, gousse, tranche, pincée. Rayons : f, v, c, e, s, b.`;
+  const modeles = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"];
+  let r = null, derniere = null;
+  for (const m of modeles) {
+    try {
+      const out = await env.AI.run(m, { messages: [{ role: "system", content: sys }, { role: "user", content: texte }], max_tokens: 1800, temperature: 0.3 });
+      r = extraitJSON(out && (out.response ?? out));
+      if (r && r.t && Array.isArray(r.ing) && r.ing.length) break;
+      r = null;
+    } catch (e) { derniere = e; }
+  }
+  if (!r) throw new Error("L'IA n'a pas réussi à lire la recette" + (derniere ? " (" + derniere.message + ")" : ""));
+  const unites = ["g", "ml", "pc", "cs", "cc", "gousse", "tranche", "pincée"];
+  const ing = r.ing.slice(0, 40).map((x) => {
+    const [nom, q, u, ry] = Array.isArray(x) ? x : [x.nom || x.name, x.q || x.quantite, x.u || x.unite, x.rayon];
+    return [String(nom || "").slice(0, 80), Number(q) || 1, unites.includes(u) ? u : "pc", "fvcesb".includes(ry) && ry ? ry : "e"];
+  }).filter((x) => x[0]);
+  const c = {};
+  for (const k of ["mc", "air", "four", "poele", "sans"]) if (r.c && Array.isArray(r.c[k]) && r.c[k].length) c[k] = r.c[k].map(String).slice(0, 15);
+  if (!Object.keys(c).length) c.poele = ["Cuire selon la recette d'origine."];
+  const lien = /^https:\/\//.test(String(body.lien || "")) ? String(body.lien).slice(0, 300) : null;
+  return {
+    id: "ajout-" + Date.now().toString(36),
+    t: String(r.t).slice(0, 120), cat: r.cat === "sucre" ? "sucre" : "sale", type: "ajoutée",
+    modes: Object.keys(c), p: Math.min(12, Math.max(1, parseInt(r.p, 10) || 2)), tps: Number(r.tps) || null,
+    img: String(r.img || r.t).slice(0, 80),
+    tags: (Array.isArray(r.tags) ? r.tags : []).map(String).slice(0, 6).concat(["ajoutée"]),
+    ing, prep: (Array.isArray(r.prep) ? r.prep : []).map(String).slice(0, 12), c,
+    source: lien, ia: true, ajout: true,
+  };
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
@@ -276,6 +339,20 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
           messages: [{ role: "system", content: sys }, ...msgs], max_tokens: 600, temperature: 0.4, stream: true,
         });
         return new Response(flux, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", ...cors(req) } });
+      }
+
+      if (p === "/api/pin" && req.method === "POST") {
+        const body = await req.json();
+        const nouveau = String(body.nouveau || "");
+        if (!/^\d{4}$/.test(nouveau)) return json(req, { error: "Le code doit faire 4 chiffres" }, 400);
+        await env.DB.prepare("UPDATE meta SET v=? WHERE k='pin_hash'").bind(await sha(nouveau)).run();
+        return json(req, { ok: true });
+      }
+
+      if (p === "/api/ajout" && req.method === "POST") {
+        const body = await req.json();
+        const rec = await recetteDepuisTexte(env, body);
+        return json(req, { ok: true, recette: rec });
       }
 
       if (p === "/api/frigo" && req.method === "POST") {

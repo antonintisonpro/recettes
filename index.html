@@ -12,13 +12,14 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Recettes</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header class="top">
   <h1 id="titre">Recettes</h1>
   <div class="top-d">
     <button id="b-select" class="mini">Sélectionner</button>
+    <button id="b-reglages" class="rond" aria-label="Paramètres"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
     <span id="sync" class="sync" title="Synchronisation"></span>
   </div>
 </header>
@@ -26,6 +27,7 @@
 <main>
   <!-- RECETTES -->
   <section id="v-recettes" class="vue active">
+    <button id="b-ajout" class="ajout-recette">＋ Ajouter une recette vue sur Insta, TikTok…</button>
     <div class="recherche">
       <input id="q" type="search" placeholder="Ex. poulet riz, pâtes, chocolat…" autocomplete="off">
     </div>
@@ -189,6 +191,13 @@
   </div>
 </div>
 
+<div id="panneau" class="fiche" hidden>
+  <div class="fiche-int">
+    <button class="fermer" id="fermer-p" aria-label="Fermer">×</button>
+    <div id="panneau-contenu"></div>
+  </div>
+</div>
+
 <div id="setup" class="fiche" hidden>
   <div class="fiche-int setup">
     <h2>Bienvenue</h2>
@@ -224,7 +233,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="config.js?v=6"></script>
-<script src="app.js?v=6"></script>
+<script src="config.js?v=7"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
