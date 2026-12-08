@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=6">
 <link rel="icon" href="icon-192.png">
 <title>Recettes</title>
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header class="top">
@@ -30,47 +30,11 @@
     <div class="recherche">
       <input id="q" type="search" placeholder="Ex. poulet riz, pâtes, chocolat…" autocomplete="off">
     </div>
-    <div class="chips" id="f-mode">
-      <button data-v="" class="on">Tout mode</button>
-      <button data-v="mc">Monsieur Cuisine</button>
-      <button data-v="air">Air fryer</button>
-      <button data-v="four">Four</button>
-      <button data-v="poele">Poêle / cocotte</button>
-      <button data-v="sans">Sans cuisson</button>
+    <div class="barre-filtres">
+      <button id="b-filtres" class="b-filtres">Filtres<span id="nb-filtres"></span></button>
+      <div id="f-actifs" class="chips actifs"></div>
     </div>
-    <div class="chips" id="f-viande">
-      <button data-v="" class="on">Toutes viandes</button>
-      <button data-v="poulet">Poulet</button>
-      <button data-v="dinde">Dinde</button>
-      <button data-v="boeuf">Bœuf</button>
-      <button data-v="porc">Porc / charcuterie</button>
-      <button data-v="veau">Veau</button>
-      <button data-v="thon">Thon</button>
-      <button data-v="oeufs">Œufs</button>
-      <button data-v="vege">Végétarien</button>
-    </div>
-    <div class="chips" id="f-accomp">
-      <button data-v="" class="on">Tout accompagnement</button>
-      <button data-v="riz">Riz</button>
-      <button data-v="pates">Pâtes</button>
-      <button data-v="pdt">Pommes de terre</button>
-      <button data-v="semoule">Semoule / quinoa</button>
-      <button data-v="legumineuses">Lentilles / pois chiches</button>
-      <button data-v="legumes">Légumes</button>
-    </div>
-    <div class="chips" id="f-temps">
-      <button data-v="" class="on">Tout temps</button>
-      <button data-v="20">20 min max</button>
-      <button data-v="30">30 min max</button>
-      <button data-v="45">45 min max</button>
-      <button data-v="999">Plus long (mijoté)</button>
-    </div>
-    <div class="chips" id="f-cat">
-      <button data-v="" class="on">Salé et sucré</button>
-      <button data-v="sale">Salé</button>
-      <button data-v="sucre">Sucré</button>
-      <button data-v="ajout">Ajoutées (Insta, TikTok, IA)</button>
-    </div>
+    <div id="filtres" class="filtres" hidden></div>
     <div class="ligne-tri">
       <label>Trier
         <select id="tri">
@@ -117,6 +81,22 @@
 
   <!-- FRIGO -->
   <section id="v-frigo" class="vue">
+    <div class="segment" id="idees-seg"><button data-v="inspi" class="on">💡 Pas d'inspi</button><button data-v="frigo">🧊 Mon frigo</button></div>
+    <div id="bloc-inspi">
+      <p class="aide">Dis combien vous êtes et combien de repas tu veux prévoir : je te propose un menu varié, de saison, sans ce que vous n'aimez pas.</p>
+      <div class="ligne-r"><span>Personnes</span><div class="portions"><button id="in-pm">−</button><strong id="in-p">2</strong><button id="in-pp">+</button></div></div>
+      <div class="ligne-r"><span>Repas à prévoir</span><div class="portions"><button id="in-rm">−</button><strong id="in-r">5</strong><button id="in-rp">+</button></div></div>
+      <div class="chips multi" id="in-opts">
+        <button data-v="prot">💪 Riche en protéines</button>
+        <button data-v="rapide">⏱ 30 min max</button>
+        <button data-v="leger">🥗 Léger (moins de 500 kcal)</button>
+        <button data-v="air">Air fryer</button>
+        <button data-v="mc">Monsieur Cuisine</button>
+      </div>
+      <button id="in-go" class="principal large">Me proposer des recettes</button>
+      <div id="in-res"></div>
+    </div>
+    <div id="bloc-frigo" hidden>
     <p class="aide">Écris ce que tu as dans le frigo et les placards : l'IA te propose une recette.</p>
     <textarea id="frigo-txt" rows="4" placeholder="Ex. 2 blancs de poulet, une courgette, de la crème, du riz, un oignon…"></textarea>
     <h3 class="sous">Cuisson</h3>
@@ -139,6 +119,7 @@
     <p id="frigo-etat" class="aide"></p>
     <h3 class="sous" id="frigo-h-garde" hidden>Recettes de l'IA gardées</h3>
     <div id="liste-ia" class="grille"></div>
+    </div>
   </section>
 
   <!-- SEMAINE -->
@@ -198,7 +179,7 @@
   <button data-vue="recettes" class="on"><svg viewBox="0 0 24 24"><path d="M4 11h16M5 11a7 7 0 0 0 14 0M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg>Recettes</button>
   <button data-vue="favoris"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Favoris</button>
   <button data-vue="reseaux"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/></svg>Réseaux</button>
-  <button data-vue="frigo"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Frigo</button>
+  <button data-vue="frigo"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/></svg>Idées</button>
   <button data-vue="semaine"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Semaine</button>
   <button data-vue="courses"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>Courses<span id="badge-courses" class="badge"></span></button>
   <button data-vue="mois"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Suivi</button>
@@ -263,6 +244,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=15"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

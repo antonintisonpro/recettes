@@ -1,7 +1,7 @@
 // Service worker : l'appli s'ouvre et fonctionne sans réseau (en magasin).
-const VERSION = "recettes-v20";
+const VERSION = "recettes-v21";
 const COQUILLE = [
-  "./", "./index.html", "./app.js?v=15", "./style.css?v=15", "./config.js?v=8",
+  "./", "./index.html", "./app.js?v=16", "./style.css?v=16", "./config.js?v=8",
   "./data/recettes.json", "./data/nutrition.json", "./manifest.json",
   "./icon-180.png", "./icon-192.png", "./icon-512.png",
 ];
@@ -12,7 +12,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== "photos").map((k) => caches.delete(k))))
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -25,18 +25,8 @@ self.addEventListener("fetch", (e) => {
   // Le relais (données partagées, IA) : jamais en cache, l'appli gère le hors-ligne.
   if (url.hostname.endsWith("workers.dev")) return;
 
-  // Photos Wikimedia : depuis le cache d'abord.
-  if (url.hostname.endsWith("wikimedia.org")) {
-    if (url.pathname.includes("/w/api.php")) return;
-    e.respondWith(
-      caches.open("photos").then(async (c) => {
-        const hit = await c.match(req);
-        if (hit) return hit;
-        try { const r = await fetch(req); c.put(req, r.clone()); return r; } catch { return new Response("", { status: 504 }); }
-      })
-    );
-    return;
-  }
+  // Photos Wikimedia : laissées au navigateur (l'ancien cache gardait parfois des images en erreur).
+  if (url.hostname.endsWith("wikimedia.org")) return;
 
   // Fichiers de l'appli : réseau d'abord (pour les mises à jour), cache si pas de réseau.
   if (url.origin === location.origin) {

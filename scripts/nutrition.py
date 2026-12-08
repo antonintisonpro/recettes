@@ -17,6 +17,11 @@ F = pathlib.Path(__file__).resolve().parent.parent / "data" / "recettes.json"
 # clé: (kcal, protéines, glucides, dont sucres, lipides, dont AG saturés, fibres, sel) pour 100 g
 EPICE = (330, 12, 40, 3, 12, 2, 30, 0.1)
 ALIM = {
+    "saumon_fume": (180, 22, 0, 0, 10, 2, 0, 3),
+    "saumon": (200, 20, 0, 0, 13, 2.5, 0, 0.1),
+    "comte": (410, 28, 0, 0, 33, 21, 0, 0.8),
+    "chevre_buche": (300, 18, 1, 1, 25, 17, 0, 1.2),
+    "pate_feuilletee": (400, 6, 38, 2, 25, 12, 2, 1),
     "poulet_blanc": (110, 23.5, 0, 0, 1.8, 0.5, 0, 0.15),
     "poulet_cuisse_os": (140, 14, 0, 0, 9, 2.5, 0, 0.15),   # poids acheté, os compris
     "poulet_haut_sp": (120, 19, 0, 0, 5, 1.4, 0, 0.15),
@@ -155,7 +160,13 @@ ALIM = {
 
 # (motif sur le nom normalisé, clé, poids d'une pièce en g)
 REGLES = [
-    (r"os a moelle|bouquet garni|laurier|^vanille$|gousse de vanille|levure de boulanger", "neant", 0),
+    (r"os a moelle|bouquet garni|laurier|^vanille$|gousse de vanille|levure de boulanger|^eau$|origan|estragon|cognac", "neant", 0),
+    (r"saumon fume", "saumon_fume", 0),
+    (r"saumon", "saumon", 0),
+    (r"comte", "comte", 0),
+    (r"chevre", "chevre_buche", 0),
+    (r"pate feuilletee", "pate_feuilletee", 230),
+    (r"tagliatelle", "pates", 0),
     (r"escalopes? de dinde", "dinde", 120),
     (r"dinde", "dinde", 0),
     (r"poulet cuit", "poulet_cuit", 0),
