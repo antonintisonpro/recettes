@@ -906,15 +906,33 @@ $("#in-pm").onclick = () => { inP = Math.max(1, inP - 1); $("#in-p").textContent
 $("#in-pp").onclick = () => { inP = Math.min(12, inP + 1); $("#in-p").textContent = inP; if (inspi) { inspi.p = inP; inspi.ns = inspi.ids.map(() => inP); LS.set("inspi", inspi); rendreInspi(); } };
 $("#in-rm").onclick = () => { inR = Math.max(1, inR - 1); $("#in-r").textContent = inR; LS.set("inspiRepas", inR); };
 $("#in-rp").onclick = () => { inR = Math.min(14, inR + 1); $("#in-r").textContent = inR; LS.set("inspiRepas", inR); };
-$$("#in-opts button").forEach((b) => (b.onclick = () => { const v = b.dataset.v; inOpts.has(v) ? inOpts.delete(v) : inOpts.add(v); b.classList.toggle("on", inOpts.has(v)); LS.set("inspiOpts", [...inOpts]); }));
+$$("#in-opts button").forEach((b) => (b.onclick = () => { const v = b.dataset.v; inOpts.has(v) ? inOpts.delete(v) : inOpts.add(v); b.classList.toggle("on", inOpts.has(v)); LS.set("inspiOpts", [...inOpts]); rendreInFiltres(); }));
 $$("#idees-seg button").forEach((b) => (b.onclick = () => {
   $$("#idees-seg button").forEach((x) => x.classList.toggle("on", x === b));
   $("#bloc-inspi").hidden = b.dataset.v !== "inspi"; $("#bloc-frigo").hidden = b.dataset.v !== "frigo";
 }));
+const inSel = Object.assign({ plat: [], viande: [], accomp: [], mode: [], temps: [] }, LS.get("inspiSel", {}));
+function rendreInFiltres() {
+  const nb = Object.values(inSel).reduce((s, l) => s + l.length, 0);
+  $("#in-nbf").textContent = nb ? `(${nb})` : "";
+  $("#in-filtres").innerHTML = GROUPES.filter(([g]) => g !== "cat").map(([g, titre, opts]) => `<div class="groupe"><h4>${titre}</h4><div class="chips multi">${opts().filter(([k]) => k !== "dessert").map(([k, l]) => `<button data-g="${g}" data-k="${esc(k)}" class="${inSel[g].includes(k) ? "on" : ""}">${esc(l)}</button>`).join("")}</div></div>`).join("")
+    + `<p class="aide">${candidatsInspi().length} recettes possibles avec ces choix.${nb ? ` <button id="in-raz" class="lien-code">Tout effacer</button>` : ""}</p>`;
+}
+$("#in-filtres").onclick = (e) => {
+  if (e.target.id === "in-raz") { for (const g in inSel) inSel[g] = []; }
+  else { const b = e.target.closest("[data-g]"); if (!b) return; const l = inSel[b.dataset.g], i = l.indexOf(b.dataset.k); i >= 0 ? l.splice(i, 1) : l.push(b.dataset.k); }
+  LS.set("inspiSel", inSel); rendreInFiltres();
+};
 function candidatsInspi() {
   const H = histo();
   return toutes().filter((r) => {
     if (r.cat !== "sale" || r.importe || evitee(r) || !r.ing) return false;
+    const pf = profil(r);
+    if (inSel.plat.length && !inSel.plat.some((x) => pf.pl.includes(x))) return false;
+    if (inSel.viande.length && !inSel.viande.some((x) => pf.v.includes(x))) return false;
+    if (inSel.accomp.length && !inSel.accomp.some((x) => pf.a.includes(x))) return false;
+    if (inSel.mode.length && !inSel.mode.some((m) => (r.modes || []).includes(m))) return false;
+    if (inSel.temps.length) { const t = r.tps || 0; if (!inSel.temps.some((x) => (x === "999" ? t > 45 : t && t <= +x))) return false; }
     const n = r.n || {};
     if (inOpts.has("rapide") && !(r.tps && r.tps <= 30)) return false;
     if (inOpts.has("leger") && !(n.kcal && n.kcal < 500)) return false;
@@ -1093,7 +1111,7 @@ function rendreMois() {
 }
 
 // ---------- Rendu global & navigation ----------
-function rendreGrilles() { rendreRecettes(); rendreFavoris(); rendreIA(); rendreReseaux(); rendreInspi(); }
+function rendreGrilles() { rendreRecettes(); rendreFavoris(); rendreIA(); rendreReseaux(); rendreInspi(); rendreInFiltres(); }
 function rendreTout() { cacheToutes = null; aimePasCache = null; rendreFiltres(); rendreGrilles(); rendreCourses(); rendreSemaine(); rendreMois(); if (fiche && !qEnCours) rendreFiche(); }
 const TITRES = { recettes: "Recettes", favoris: "Favoris", reseaux: "Réseaux", frigo: "Idées repas", semaine: "Idées de la semaine", courses: "Liste de courses", mois: "Suivi des plats" };
 const pileVues = [];
