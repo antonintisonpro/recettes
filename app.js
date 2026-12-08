@@ -485,7 +485,7 @@ function basculerFav(id) {
 function basculerFait(r, n) {
   const h = faiteAujourdhui(r.id);
   if (h) { ops([{ table: "history", action: "delete", id: h.id }]); toast("Retirée du suivi d'aujourd'hui"); }
-  else { ops([{ table: "history", action: "upsert", row: { id: uid(), recipe_id: r.id, title: r.t, kind: r.cat, persons: n || LS.get("personnes", 2), who: moi, day: today(), ts: Date.now() } }]); toast("Notée comme faite aujourd'hui"); }
+  else { ops([{ table: "history", action: "upsert", row: { id: uid(), recipe_id: r.id, title: r.t, kind: r.cat, persons: n || LS.get("personnes", 2), who: moi, day: today(), ts: Date.now() } }]); const b = bilanJour(); toast(`Notée · aujourd'hui ${b.kcal}/${b.obj.kcal} kcal, ${b.prot}/${b.obj.prot} g prot.`); }
 }
 
 // ---------- Fiche recette ----------
@@ -711,15 +711,21 @@ async function poserQuestion(q) {
 
 // ---------- Liste de courses ----------
 function parseQte(s) { const m = String(s || "").match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/); return m ? { q: parseFloat(m[1].replace(",", ".")), u: m[2] } : null; }
+const placard = () => (S.items || []).filter((x) => x.rayon === "p");
+function auPlacard(nom) {
+  const n = norm(nom);
+  return placard().some((p) => { const k = motsCles(p.name); return k.length && k.every((w) => n.includes(w)); });
+}
 function ajouterCourses(recettes, n) {
   const liste = [];
   const items = S.items.map((x) => ({ ...x }));
-  let nb = 0;
+  let nb = 0, deja = 0;
   for (const r of recettes) {
     for (const i of ingredientsPour(r, n)) {
+      if (!i.brut && auPlacard(i.nom)) { deja++; continue; }
       const entier = i.u && !["g", "ml", "cs", "cc"].includes(i.u);
       const qty = i.brut ? "" : fmtQte(entier || !i.u ? Math.ceil(i.qte) : i.qte, i.u);
-      const exist = items.find((x) => !x.done && norm(x.name) === norm(i.nom));
+      const exist = items.find((x) => !x.done && x.rayon !== "p" && norm(x.name) === norm(i.nom));
       if (exist && !i.brut) {
         const a = parseQte(exist.qty), b = parseQte(qty);
         exist.qty = a && b && a.u === b.u ? fmtQte(arrondir(a.q + b.q, i.u), i.u) : [exist.qty, qty].filter(Boolean).join(" + ");
@@ -735,11 +741,17 @@ function ajouterCourses(recettes, n) {
     if (x._new || !avant || avant.qty !== x.qty || avant.recipe !== x.recipe) { const row = { ...x }; delete row._new; liste.push({ table: "items", action: "upsert", row }); }
   }
   ops(liste);
-  toast(`${nb} ingrédients ajoutés (${recettes.length} recette${recettes.length > 1 ? "s" : ""})`);
+  toast(`${nb} ingrédients ajoutés (${recettes.length} recette${recettes.length > 1 ? "s" : ""})${deja ? ` · ${deja} déjà au placard` : ""}`);
+}
+function rendrePlacard() {
+  const l = placard().sort((a, b) => norm(a.name).localeCompare(norm(b.name)));
+  $("#nb-placard").textContent = l.length ? `(${l.length})` : "";
+  $("#placard-liste").innerHTML = l.map((x) => `<span class="pl">${imgIco(x.name, "e", "ico-mini")}${esc(x.name)}<button data-del="${esc(x.id)}" aria-label="Retirer">×</button></span>`).join("") || `<p class="vide">Rien pour l'instant.</p>`;
 }
 function rendreCourses() {
-  const items = S.items || [];
-  const reste = items.filter((x) => !x.done).length;
+  rendrePlacard();
+  const items = (S.items || []).filter((x) => x.rayon !== "p");
+  const reste = items.filter((x) => !x.done).length; // placard exclu
   $("#badge-courses").textContent = reste || "";
   const el = $("#courses");
   if (!items.length) { el.innerHTML = `<p class="vide">La liste est vide. Ouvre une recette, ou sélectionnes-en plusieurs, puis ajoute-les aux courses.</p>`; return; }
@@ -823,8 +835,8 @@ $("#frigo-go").onclick = genererIA;
 let inP = LS.get("personnes", 2), inR = LS.get("inspiRepas", 5), inOpts = new Set(LS.get("inspiOpts", [])), inspi = LS.get("inspi", null);
 $("#in-p").textContent = inP; $("#in-r").textContent = inR;
 $$("#in-opts button").forEach((b) => b.classList.toggle("on", inOpts.has(b.dataset.v)));
-$("#in-pm").onclick = () => { inP = Math.max(1, inP - 1); $("#in-p").textContent = inP; if (inspi) { inspi.p = inP; LS.set("inspi", inspi); rendreInspi(); } };
-$("#in-pp").onclick = () => { inP = Math.min(12, inP + 1); $("#in-p").textContent = inP; if (inspi) { inspi.p = inP; LS.set("inspi", inspi); rendreInspi(); } };
+$("#in-pm").onclick = () => { inP = Math.max(1, inP - 1); $("#in-p").textContent = inP; if (inspi) { inspi.p = inP; inspi.ns = inspi.ids.map(() => inP); LS.set("inspi", inspi); rendreInspi(); } };
+$("#in-pp").onclick = () => { inP = Math.min(12, inP + 1); $("#in-p").textContent = inP; if (inspi) { inspi.p = inP; inspi.ns = inspi.ids.map(() => inP); LS.set("inspi", inspi); rendreInspi(); } };
 $("#in-rm").onclick = () => { inR = Math.max(1, inR - 1); $("#in-r").textContent = inR; LS.set("inspiRepas", inR); };
 $("#in-rp").onclick = () => { inR = Math.min(14, inR + 1); $("#in-r").textContent = inR; LS.set("inspiRepas", inR); };
 $$("#in-opts button").forEach((b) => (b.onclick = () => { const v = b.dataset.v; inOpts.has(v) ? inOpts.delete(v) : inOpts.add(v); b.classList.toggle("on", inOpts.has(v)); LS.set("inspiOpts", [...inOpts]); }));
@@ -867,44 +879,94 @@ function choisirInspi(nb, graine, deja) {
   for (const r of pool) { if (out.length >= nb) break; if (!out.includes(r)) out.push(r); }
   return out.map((r) => r.id);
 }
+function resumeIng(r) {
+  return (r.ing || []).filter(([nom]) => !/sel|poivre|huile|eau|epice|bouillon|ail en poudre/.test(norm(nom)))
+    .map(([nom, q, u]) => [nom, grammes(nom, q, u)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([nom]) => nom).join(", ");
+}
+function ligneMenu(r, i, n) {
+  return `<div class="jm" data-id="${esc(r.id)}"><div class="photo jm-ph" data-id="${esc(r.id)}">${esc(r.t[0])}</div>
+    <div class="jm-c"><b>${esc(r.t)}</b><small>${esc(resumeIng(r))}</small>
+      <div class="jm-b"><button data-chg="${i}">Remplacer</button>
+        <span class="jm-n"><button data-moins="${i}" aria-label="Moins">−</button>${n} 🍴<button data-plus="${i}" aria-label="Plus">+</button></span>
+        <button data-del="${i}" aria-label="Retirer">🗑</button></div></div></div>`;
+}
+function clicMenu(e, m, sauver, rendre) {
+  const g = (k) => e.target.closest("[data-" + k + "]");
+  m.ns = m.ns || m.ids.map(() => m.p || LS.get("personnes", 2));
+  let b;
+  if ((b = g("chg"))) { const nv = choisirInspi(1, Date.now().toString(36), m.ids)[0]; if (nv) m.ids[+b.dataset.chg] = nv; else toast("Plus d'autre idée avec ces options"); }
+  else if ((b = g("moins"))) { const i = +b.dataset.moins; m.ns[i] = Math.max(1, m.ns[i] - 1); }
+  else if ((b = g("plus"))) { const i = +b.dataset.plus; m.ns[i] = Math.min(20, m.ns[i] + 1); }
+  else if ((b = g("del"))) { const i = +b.dataset.del; m.ids.splice(i, 1); m.ns.splice(i, 1); }
+  else { const l = e.target.closest(".jm"); if (l && !e.target.closest("button")) ouvrirFiche(l.dataset.id); return false; }
+  sauver(m); rendre(); return true;
+}
+function coursesMenu(m) {
+  m.ns = m.ns || m.ids.map(() => m.p || LS.get("personnes", 2));
+  m.ids.forEach((id, i) => { const r = trouver(id); if (r) ajouterCourses([r], m.ns[i]); });
+  toast(`${m.ids.length} recettes ajoutées à la liste de courses`);
+}
 function rendreInspi() {
   const el = $("#in-res");
   if (!inspi || !inspi.ids.length) { el.innerHTML = ""; return; }
   const l = inspi.ids.map(trouver).filter(Boolean);
   const tot = l.reduce((s, r) => s + ((r.n && r.n.kcal) || 0), 0);
   el.innerHTML = `<h3 class="sous">Ton menu : ${l.length} repas pour ${inspi.p} pers.</h3>
-    <div class="in-liste">${l.map((r, i) => { const n = r.n || {}; return `<div class="in-l" data-id="${esc(r.id)}">
-      <div class="photo mini-ph" data-id="${esc(r.id)}">${esc(r.t[0])}</div>
-      <div class="in-t"><b>${esc(r.t)}</b><small>${r.tps ? r.tps + " min · " : ""}${n.kcal ? n.kcal + " kcal · " : ""}${n.prot ? fmt(n.prot) + " g prot." : ""}</small></div>
-      <button class="in-b" data-chg="${i}" aria-label="Changer">↻</button><button class="in-b" data-del="${i}" aria-label="Retirer">✕</button></div>`; }).join("")}</div>
-    <p class="aide">Moyenne : ${Math.round(tot / l.length)} kcal par personne et par repas. Touche ↻ pour changer un plat.</p>
-    <button id="in-courses" class="principal large">🛒 Tout mettre dans la liste de courses</button>
+    <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, (inspi.ns || [])[i] || inspi.p)).join("")}</div>
+    <p class="aide">Moyenne : ${Math.round(tot / l.length)} kcal par personne et par repas.</p>
+    <button id="in-courses" class="principal large jm-go">Créer la liste de courses</button>
     <div class="boutons deux"><button id="in-semaine" class="secondaire">📅 Mettre dans la semaine</button><button id="in-autre" class="secondaire">🔀 Tout changer</button></div>`;
   el.querySelectorAll(".photo").forEach((p) => io.observe(p));
 }
 $("#in-go").onclick = () => {
   const graine = Date.now().toString(36);
-  inspi = { p: inP, graine, ids: choisirInspi(inR, graine, []) };
+  inspi = { p: inP, graine, ids: choisirInspi(inR, graine, []) }; inspi.ns = inspi.ids.map(() => inP);
   LS.set("inspi", inspi); rendreInspi();
   if (!inspi.ids.length) toast("Aucune recette avec ces options : enlève-en une"); else $("#in-res").scrollIntoView({ behavior: "smooth" });
 };
 $("#in-res").onclick = (e) => {
-  const c = e.target.closest("[data-chg]"), d = e.target.closest("[data-del]");
-  if (c) { const i = +c.dataset.chg, autres = inspi.ids.filter((_, k) => k !== i); const nv = choisirInspi(1, Date.now().toString(36), inspi.ids)[0]; if (nv) inspi.ids[i] = nv; else toast("Plus d'autre idée avec ces options"); void autres; }
-  else if (d) inspi.ids.splice(+d.dataset.del, 1);
-  else if (e.target.id === "in-courses") { ajouterCourses(inspi.ids.map(trouver).filter(Boolean), inspi.p); return; }
-  else if (e.target.id === "in-semaine") {
-    ops(inspi.ids.map(trouver).filter(Boolean).map((r) => ({ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: r.id, title: r.t, note: `${inspi.p} pers.`, ts: Date.now() } })));
-    toast("Menu ajouté aux idées de la semaine"); return;
-  } else if (e.target.id === "in-autre") { $("#in-go").onclick(); return; }
-  else { const l = e.target.closest(".in-l"); if (l) ouvrirFiche(l.dataset.id); return; }
-  LS.set("inspi", inspi); rendreInspi();
+  if (e.target.id === "in-courses") return coursesMenu(inspi);
+  if (e.target.id === "in-semaine") {
+    ops(inspi.ids.map(trouver).filter(Boolean).map((r, i) => ({ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: r.id, title: r.t, note: `${(inspi.ns || [])[i] || inspi.p} pers.`, ts: Date.now() } })));
+    return toast("Menu ajouté aux idées de la semaine");
+  }
+  if (e.target.id === "in-autre") return $("#in-go").onclick();
+  clicMenu(e, inspi, (m) => LS.set("inspi", m), rendreInspi);
 };
 
 // ---------- Semaine ----------
 function lundi(offset) { const d = new Date(); const j = (d.getDay() + 6) % 7; d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - j + offset * 7); return d; }
 function cleSemaine(offset) { const d = lundi(offset); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+// Menu proposé automatiquement : le dimanche pour la semaine suivante, sinon si la semaine est vide
+function rendreMenuAuto() {
+  const el = $("#menu-auto");
+  const dimanche = new Date().getDay() === 0, cible = dimanche ? 1 : 0;
+  const cle = cleSemaine(cible);
+  const vide = !(S.ideas || []).some((x) => x.week === cle);
+  if (!vide || LS.get("menuRefuse", "") === cle || (semaineOffset !== 0 && semaineOffset !== cible) || !RECETTES.length) { el.innerHTML = ""; return; }
+  let m = LS.get("menuAuto", null);
+  if (!m || m.cle !== cle) { m = { cle, ids: choisirInspi(5, cle, []) }; LS.set("menuAuto", m); }
+  m.ns = m.ns || m.ids.map(() => LS.get("personnes", 2));
+  const l = m.ids.map(trouver).filter(Boolean);
+  el.innerHTML = `<div class="menu-auto"><h3>🍽️ Menu proposé pour ${cible ? "la semaine prochaine" : "cette semaine"}</h3>
+    <p class="aide">5 plats de saison, viandes variées, sans ce que vous n'aimez pas. Change ce qui ne te plaît pas, puis valide.</p>
+    <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, m.ns[i])).join("")}</div>
+    <button id="ma-ok" class="principal large jm-go">Valider et créer la liste de courses</button>
+    <div class="boutons deux"><button id="ma-sans" class="secondaire">Valider sans les courses</button><button id="ma-non" class="secondaire">Pas cette fois</button></div></div>`;
+  el.querySelectorAll(".photo").forEach((p) => io.observe(p));
+  el.onclick = (e) => {
+    if (e.target.id === "ma-ok" || e.target.id === "ma-sans") {
+      ops(m.ids.map(trouver).filter(Boolean).map((r, i) => ({ table: "ideas", action: "upsert", row: { id: uid(), week: cle, who: moi, recipe_id: r.id, title: r.t, note: `${m.ns[i]} pers.`, ts: Date.now() } })));
+      if (e.target.id === "ma-ok") coursesMenu(m); else toast("Menu validé");
+      return;
+    }
+    if (e.target.id === "ma-non") { LS.set("menuRefuse", cle); rendreMenuAuto(); return; }
+    clicMenu(e, m, (x) => LS.set("menuAuto", x), rendreMenuAuto);
+  };
+
+}
 function rendreSemaine() {
+  rendreMenuAuto();
   const d = lundi(semaineOffset), f = new Date(d); f.setDate(f.getDate() + 6);
   $("#sem-label").textContent = semaineOffset === 0 ? "Cette semaine" : semaineOffset === 1 ? "Semaine prochaine" : `Du ${d.getDate()} ${MOIS[d.getMonth()]} au ${f.getDate()} ${MOIS[f.getMonth()]}`;
   const cle = cleSemaine(semaineOffset);
@@ -917,8 +979,31 @@ function rendreSemaine() {
     <button class="suppr" data-del-idee="${esc(x.id)}" aria-label="Supprimer">×</button></div>`).join("")}</div>`).join("");
 }
 
+// ---------- Objectif sèche (aujourd'hui) ----------
+function bilanJour() {
+  const obj = LS.get("objectif", { kcal: 2200, prot: 160 });
+  const l = (S.history || []).filter((h) => h.day === today() && (!h.who || h.who === moi));
+  let kcal = 0, prot = 0;
+  for (const h of l) { const r = trouver(h.recipe_id); const x = r && nutrition(r); if (x) { kcal += x.kcal || 0; prot += x.prot || 0; } }
+  return { obj, l, kcal: Math.round(kcal), prot: Math.round(prot) };
+}
+function rendreSeche() {
+  const { obj, l, kcal, prot } = bilanJour();
+  const barre = (v, o) => `<div class="jauge"><i style="width:${Math.min(100, (v / o) * 100)}%" class="${v > o ? "trop" : ""}"></i></div>`;
+  $("#seche").innerHTML = `<div class="seche">
+    <div class="seche-t"><h3>Objectif sèche · aujourd'hui (${esc(moi || "")})</h3><button id="seche-reg" class="mini">Modifier</button></div>
+    <div class="seche-l"><span>Calories</span><b>${kcal} / ${obj.kcal} kcal</b></div>${barre(kcal, obj.kcal)}
+    <div class="seche-l"><span>Protéines</span><b>${prot} / ${obj.prot} g</b></div>${barre(prot, obj.prot)}
+    <p class="aide">${l.length ? `${l.length} plat${l.length > 1 ? "s" : ""} coché${l.length > 1 ? "s" : ""} aujourd'hui (1 portion chacun). Reste ${Math.max(0, obj.kcal - kcal)} kcal et ${Math.max(0, obj.prot - prot)} g de protéines.` : "Coche ✓ sur les plats que tu manges aujourd'hui pour suivre ton total."}</p>
+    <div id="seche-form" hidden class="ajout"><input id="seche-k" type="number" inputmode="numeric" value="${obj.kcal}" placeholder="kcal"><input id="seche-p" type="number" inputmode="numeric" value="${obj.prot}" placeholder="prot. g"><button id="seche-ok">OK</button></div>
+  </div>`;
+  $("#seche-reg").onclick = () => { $("#seche-form").hidden = !$("#seche-form").hidden; };
+  $("#seche-ok").onclick = () => { const k = +$("#seche-k").value, p = +$("#seche-p").value; if (k > 800 && p > 20) { LS.set("objectif", { kcal: k, prot: p }); rendreSeche(); toast("Objectif enregistré"); } };
+}
+
 // ---------- Suivi du mois ----------
 function rendreMois() {
+  rendreSeche();
   const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + moisOffset);
   const pre = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   $("#mois-label").textContent = MOIS[d.getMonth()][0].toUpperCase() + MOIS[d.getMonth()].slice(1) + " " + d.getFullYear();
@@ -998,6 +1083,13 @@ $("#form-article").onsubmit = (e) => {
   ops([{ table: "items", action: "upsert", row: { id: uid(), name: m ? m[2] : v, qty: m ? m[1] : "", rayon: rayonDe(v), done: 0, recipe: "", who: moi, ts: Date.now() } }]);
   $("#art-txt").value = "";
 };
+$("#form-placard").onsubmit = (e) => {
+  e.preventDefault();
+  const v = $("#placard-txt").value.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean); if (!v.length) return;
+  ops(v.map((name) => ({ table: "items", action: "upsert", row: { id: uid(), name, qty: "", rayon: "p", done: 0, recipe: "", who: moi, ts: Date.now() } })));
+  $("#placard-txt").value = "";
+};
+$("#placard-liste").onclick = (e) => { const d = e.target.closest("[data-del]"); if (d) ops([{ table: "items", action: "delete", id: d.dataset.del }]); };
 $("#vider").onclick = () => { if ((S.items || []).some((x) => x.done)) ops([{ table: "items", action: "clear_done" }]); };
 
 $("#form-idee").onsubmit = (e) => {

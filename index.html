@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png?v=6">
 <link rel="icon" href="icon-192.png">
 <title>Recettes</title>
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <header class="top">
@@ -129,6 +129,7 @@
       <strong id="sem-label"></strong>
       <button id="sem-suiv" aria-label="Semaine suivante">›</button>
     </div>
+    <div id="menu-auto"></div>
     <form id="form-idee" class="ajout">
       <input id="idee-txt" placeholder="Ajouter une idée de repas…" autocomplete="off">
       <button>Ajouter</button>
@@ -148,6 +149,12 @@
     <div class="actions-bas">
       <button id="vider" class="secondaire">Retirer les articles cochés</button>
     </div>
+    <details id="placard" class="placard">
+      <summary>🏠 Placard : ce qu'on a déjà <span id="nb-placard"></span></summary>
+      <p class="aide">Ce qui est listé ici n'est plus ajouté aux courses quand tu ajoutes une recette (sel, huile, épices, riz…).</p>
+      <form id="form-placard" class="ajout"><input id="placard-txt" placeholder="Ex. huile d'olive, riz, sauce soja" autocomplete="off"><button>Ajouter</button></form>
+      <div id="placard-liste" class="placard-liste"></div>
+    </details>
   </section>
 
   <!-- SUIVI -->
@@ -157,6 +164,7 @@
       <strong id="mois-label"></strong>
       <button id="mois-suiv" aria-label="Mois suivant">›</button>
     </div>
+    <div id="seche"></div>
     <div class="compteurs" id="compteurs"></div>
     <h2 class="sous">Salé</h2>
     <div id="mois-sale"></div>
@@ -244,6 +252,6 @@
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=8"></script>
-<script src="app.js?v=16"></script>
+<script src="app.js?v=17"></script>
 </body>
 </html>
