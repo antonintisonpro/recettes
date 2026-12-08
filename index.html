@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Recettes</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -196,16 +196,34 @@
       <button data-v="Antonin">Antonin</button>
       <button data-v="Léa">Léa</button>
     </div>
-    <p>Code famille (le même pour vous deux, 4 chiffres ou plus).<br><small>La toute première fois, c'est ce code qui sera enregistré.</small></p>
-    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Code famille">
+    <p>Code famille à 4 chiffres (le même pour vous deux).<br><small>La toute première fois, c'est ce code qui sera enregistré.</small></p>
+    <input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
     <p id="setup-err" class="err"></p>
     <button id="setup-ok" class="principal">C'est parti</button>
+  </div>
+</div>
+
+<div id="verrou" class="verrou" hidden>
+  <div class="verrou-int">
+    <div class="verrou-logo"><img src="icon-192.png" alt=""></div>
+    <h2>Recettes</h2>
+    <p id="v-msg">Entre le code famille</p>
+    <div class="points" id="v-points"><i></i><i></i><i></i><i></i></div>
+    <div class="pave" id="v-pave">
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button data-k="faceid" id="v-faceid" aria-label="Face ID"><svg viewBox="0 0 24 24"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9v1.5M15 9v1.5M12 9v4h-1M9.5 16a4 4 0 0 0 5 0"/></svg></button>
+      <button>0</button><button data-k="eff" aria-label="Effacer">⌫</button>
+    </div>
+    <button id="v-activer" class="principal" hidden>Activer Face ID</button>
+    <button id="v-plustard" class="secondaire" hidden>Plus tard</button>
   </div>
 </div>
 
 <div id="toast" class="toast" hidden></div>
 
 <script src="config.js?v=4"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>

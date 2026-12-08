@@ -627,14 +627,76 @@ $$("#qui button").forEach((b) => {
 $("#setup-ok").onclick = async () => {
   const p = $("#pin").value.trim();
   if (!quiChoisi) return ($("#setup-err").textContent = "Choisis ton prénom.");
-  if (p.length < 4) return ($("#setup-err").textContent = "Le code doit faire au moins 4 caractères.");
+  if (!/^\d{4}$/.test(p)) return ($("#setup-err").textContent = "Le code doit faire 4 chiffres.");
   try {
     const r = await fetch(API("/api/setup"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: p }) }).then((x) => x.json());
     if (!r.ok) return ($("#setup-err").textContent = "Code famille incorrect.");
     pin = p; moi = quiChoisi; LS.set("pin", pin); LS.set("moi", moi);
     $("#setup").hidden = true; charger(true);
+    proposerFaceID();
   } catch { $("#setup-err").textContent = "Impossible de joindre le relais. Vérifie ta connexion."; }
 };
+
+// ---------- Verrou : code à 4 chiffres + Face ID ----------
+const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+const deb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const alea = (n) => crypto.getRandomValues(new Uint8Array(n));
+let saisie = "", deverrouille = false, cacheDepuis = 0;
+async function faceIDDispo() {
+  try { return !!(window.PublicKeyCredential && (await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())); } catch { return false; }
+}
+function majPoints() { $$("#v-points i").forEach((p, i) => p.classList.toggle("on", i < saisie.length)); }
+function deverrouiller() { deverrouille = true; saisie = ""; majPoints(); $("#verrou").hidden = true; }
+function verrouiller() {
+  if (!pin || !moi) return;
+  deverrouille = false; saisie = ""; majPoints();
+  $("#v-msg").textContent = LS.get("faceid", null) ? "Face ID ou code famille" : "Entre le code famille";
+  $("#v-pave").hidden = false; $("#v-points").hidden = false; $("#v-activer").hidden = true; $("#v-plustard").hidden = true;
+  $("#v-faceid").classList.toggle("cache", !LS.get("faceid", null));
+  $("#verrou").hidden = false;
+  if (LS.get("faceid", null)) setTimeout(essayerFaceID, 300);
+}
+async function essayerFaceID() {
+  const id = LS.get("faceid", null); if (!id || deverrouille) return;
+  try {
+    await navigator.credentials.get({ publicKey: { challenge: alea(32), allowCredentials: [{ id: deb64(id), type: "public-key", transports: ["internal"] }], userVerification: "required", timeout: 60000 } });
+    deverrouiller();
+  } catch { $("#v-msg").textContent = "Touche l'icône Face ID ou tape le code"; }
+}
+async function activerFaceID() {
+  try {
+    const c = await navigator.credentials.create({ publicKey: {
+      rp: { name: "Recettes" }, user: { id: alea(16), name: moi || "Recettes", displayName: moi || "Recettes" }, challenge: alea(32),
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "preferred" }, timeout: 60000,
+    } });
+    LS.set("faceid", b64(c.rawId)); toast("Face ID activé"); deverrouiller();
+  } catch { toast("Face ID n'a pas pu être activé"); }
+}
+async function proposerFaceID() {
+  if (LS.get("faceid", null) || LS.get("faceid-non", false) || !(await faceIDDispo())) return deverrouiller();
+  $("#v-msg").textContent = "Activer Face ID pour ouvrir l'appli sans taper le code ?";
+  $("#v-pave").hidden = true; $("#v-points").hidden = true; $("#v-activer").hidden = false; $("#v-plustard").hidden = false;
+  $("#verrou").hidden = false;
+}
+$("#v-plustard").onclick = () => { LS.set("faceid-non", true); deverrouiller(); };
+$("#v-activer").onclick = activerFaceID;
+$("#verrou").addEventListener("dblclick", (e) => e.preventDefault());
+$("#v-pave").onclick = (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.k === "faceid") return essayerFaceID();
+  if (b.dataset.k === "eff") { saisie = saisie.slice(0, -1); return majPoints(); }
+  if (saisie.length >= 4) return;
+  saisie += b.textContent.trim(); majPoints();
+  if (saisie.length === 4) {
+    if (saisie === pin) setTimeout(() => (LS.get("faceid", null) ? deverrouiller() : proposerFaceID()), 120);
+    else { const p = $("#v-points"); p.classList.add("erreur"); $("#v-msg").textContent = "Code incorrect"; setTimeout(() => { p.classList.remove("erreur"); saisie = ""; majPoints(); }, 400); }
+  }
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") cacheDepuis = Date.now();
+  else if (deverrouille && cacheDepuis && Date.now() - cacheDepuis > 2 * 60 * 1000) verrouiller();
+});
 
 // ---------- Démarrage ----------
 Promise.all([
@@ -643,5 +705,5 @@ Promise.all([
 ]).then(([d, n]) => { RECETTES = d; NUT = n; rendreTout(); });
 majSelection();
 rendreTout();
-if (!pin || !moi) ouvrirSetup(); else charger(true);
+if (!pin || !moi) ouvrirSetup(); else { verrouiller(); charger(true); }
 }

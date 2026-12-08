@@ -147,3 +147,20 @@ textarea,.champ{width:100%;font-size:16px;padding:12px 14px;border:1px solid var
 .curseur{display:inline-block;width:8px;height:16px;background:var(--tomate);margin-left:2px;vertical-align:text-bottom;animation:clign 1s steps(2) infinite}
 @keyframes clign{50%{opacity:0}}
 .hist .titre{cursor:pointer}
+.verrou{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:calc(20px + var(--safe-t)) 20px calc(20px + var(--safe-b))}
+.verrou[hidden]{display:none}
+.verrou-int{width:100%;max-width:320px;text-align:center}
+.verrou-logo img{width:72px;height:72px;border-radius:18px}
+.verrou h2{margin:10px 0 4px;font-size:26px}
+.verrou p{color:var(--doux);margin:0 0 16px;min-height:1.5em}
+.points{display:flex;justify-content:center;gap:16px;margin-bottom:26px}
+.points i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink)}
+.points i.on{background:var(--ink)}
+.points.erreur{animation:secoue .35s}
+@keyframes secoue{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pave{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;justify-items:center}
+.pave button{width:74px;height:74px;border-radius:50%;border:0;background:var(--carte);box-shadow:0 0 0 1px var(--ligne);font-size:28px;font-weight:500}
+.pave button[data-k]{background:transparent;box-shadow:none;font-size:24px}
+.pave svg{width:34px;height:34px;fill:none;stroke:var(--tomate);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pave button[data-k="faceid"].cache{visibility:hidden}
+#v-activer,#v-plustard{margin-top:14px;width:100%}
