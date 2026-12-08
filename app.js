@@ -862,15 +862,17 @@ function ouvrirAjout() {
   };
   $("#aj-go").onclick = async () => {
     const texte = $("#aj-txt").value.trim(), lien = $("#aj-lien").value.trim();
-    if (!texte && !lien && !ajoutImage) return toast("Ajoute une capture, colle la recette ou le lien de la vidéo");
+    if (document.activeElement) document.activeElement.blur();
+    if (!texte && !lien && !ajoutImage) { $("#aj-etat").textContent = "Ajoute une capture d'écran, colle la recette ou le lien de la vidéo."; return; }
     const b = $("#aj-go"); b.disabled = true;
     $("#aj-etat").innerHTML = `<span class="chargement"></span>L'IA lit la recette… (10 à 40 secondes)`;
+    $("#aj-etat").scrollIntoView({ block: "center" });
     try {
       const { recette } = await api("/api/ajout", { texte, lien, image: ajoutImage });
       if (ajoutPhoto) recette.photo = ajoutPhoto;
       iaTemp[recette.id] = recette; nutrition(recette);
       fermerPanneau(); ouvrirFiche(recette.id);
-    } catch (e) { $("#aj-etat").textContent = "Ça n'a pas marché : " + e.message + ". Réessaie."; }
+    } catch (e) { $("#aj-etat").textContent = "Ça n'a pas marché : " + e.message; $("#aj-etat").scrollIntoView({ block: "center" }); }
     finally { b.disabled = false; }
   };
 }
