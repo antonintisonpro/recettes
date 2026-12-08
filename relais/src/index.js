@@ -318,6 +318,12 @@ export default {
         return json(req, { ok: true, created: true });
       }
 
+      if (p === "/api/log" && req.method === "POST") {
+        const body = await req.json().catch(() => ({}));
+        console.log("ERREUR APPLI", JSON.stringify(body).slice(0, 800));
+        return json(req, { ok: true });
+      }
+
       const auth = await checkPin(req, env);
       if (auth === "setup") return json(req, { error: "setup" }, 428);
       if (auth !== "ok") return json(req, { error: "Code famille incorrect" }, 401);
@@ -385,7 +391,8 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
 
       return json(req, { error: "Introuvable" }, 404);
     } catch (e) {
-      return json(req, { error: "Erreur du relais", detail: String(e && e.message) }, 500);
+      console.log("ERREUR RELAIS", p, String(e && e.stack || e));
+      return json(req, { error: String(e && e.message || "Erreur du relais"), detail: String(e && e.message) }, 500);
     }
   },
 };

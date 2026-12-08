@@ -36,6 +36,14 @@ const choisies = new Set();
 let selN = LS.get("personnes", 2);
 const iaTemp = {};
 
+// ---------- Remontée d'erreurs (pour diagnostiquer à distance) ----------
+function signaler(msg) {
+  try { toast("Erreur : " + String(msg).slice(0, 120)); } catch {}
+  try { fetch((window.RELAIS || "") + "/api/log", { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": LS.get("pin", "") || "" }, body: JSON.stringify({ msg: String(msg).slice(0, 500), ua: navigator.userAgent, v: "11" }) }).catch(() => {}); } catch {}
+}
+window.addEventListener("error", (e) => signaler((e.message || "erreur") + " @" + (e.lineno || "?")));
+window.addEventListener("unhandledrejection", (e) => signaler("promesse : " + (e.reason && e.reason.message || e.reason)));
+
 // ---------- Réseau ----------
 const API = (p) => (window.RELAIS || "").replace(/\/$/, "") + p;
 async function api(p, body) {
