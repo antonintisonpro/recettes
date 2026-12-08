@@ -348,3 +348,7 @@ img.reel{border-radius:12px;background:#fff;object-fit:cover}
 .ing-img img.reel{width:88%;height:88%}
 .ico-art.reel{width:38px;height:38px;border-radius:8px}
 .etape-ico img.reel{width:34px;height:34px;border-radius:8px}
+.etapes-m.grand .etape p{font-size:19px;line-height:1.55}
+.etapes-m.grand .etape-t h4{font-size:18px}
+#pas .pas-ing{margin-top:8px}
+#pas{z-index:40}#panneau{z-index:35}

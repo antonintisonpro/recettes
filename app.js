@@ -631,7 +631,7 @@ function rendreFiche() {
 
       <h3 class="f-h3">Préparation</h3>
       <div class="etapes-m">${etapes.map((e, i) => `<div class="etape"><div class="etape-t"><h4>Étape ${i + 1}</h4><span class="etape-ico">${icoEtape(r, e)}</span></div><p>${esc(e)}</p></div>`).join("")}</div>
-      <button class="principal large" id="b-suivre">▶ Mode pas à pas (écran allumé)</button>
+      <button class="principal large" id="b-suivre">▶ Cuisiner (étapes en grand, écran allumé)</button>
 
       <h3 class="f-h3">Valeurs nutritionnelles</h3>
       ${tableNut(r, n)}
@@ -686,28 +686,24 @@ async function garderEcranAllume(oui) {
 }
 function ouvrirPas() {
   if (!fiche) return;
-  pas = { etapes: etapesDe(fiche.r, fiche.mode), faites: new Set() };
+  pas = { etapes: etapesDe(fiche.r, fiche.mode) };
   if (!pas.etapes.length) return toast("Pas d'étapes pour cette recette");
   rendrePas(); $("#pas").hidden = false; $("#pas .fiche-int").scrollTop = 0; garderEcranAllume(true);
 }
 function fermerPas() { $("#pas").hidden = true; pas = null; garderEcranAllume(false); }
 function rendrePas() {
-  const { etapes, faites } = pas, tot = etapes.length;
-  const ings = ingredientsPour(fiche.r, fiche.n);
-  const courante = etapes.findIndex((_, k) => !faites.has(k));
-  const qtes = (txt) => { txt = norm(txt); return ings.filter((g) => !g.brut && norm(g.nom).split(/\s+/).some((m) => m.length > 3 && txt.includes(m.replace(/s$/, "")))); };
+  // Toutes les étapes sur une seule page, sans rien à cocher (comme Marmiton) ; l'écran reste allumé
+  const { etapes } = pas, r = fiche.r;
+  const ings = ingredientsPour(r, fiche.n);
+  const qtes = (txt) => { txt = norm(txt); return ings.filter((g) => !g.brut && motsCles(g.nom).some((m) => txt.includes(m))); };
   $("#pas-contenu").innerHTML = `
-    <div class="pas-haut"><strong>${esc(fiche.r.t)}</strong><span class="aide">${fiche.n} pers.${fiche.mode && MODES[fiche.mode] ? " · " + esc(MODES[fiche.mode]) : ""} · ${faites.size}/${tot} étapes faites</span></div>
-    <div class="pas-barre"><i style="width:${(faites.size / tot) * 100}%"></i></div>
-    <ol class="pas-liste">${etapes.map((e, k) => { const q = qtes(e); return `
-      <li class="${faites.has(k) ? "faite" : ""} ${k === courante ? "courante" : ""}" data-k="${k}">
-        <span class="pas-num">${faites.has(k) ? "✓" : k + 1}</span>
-        <div><p>${esc(e)}</p>${q.length ? `<div class="pas-ing">${q.map((g) => `<span>${imgIco(g.nom, g.rayon, "ico-mini")}${esc(g.nom)} : <b>${esc(fmtQte(g.qte, g.u))}</b></span>`).join("")}</div>` : ""}</div>
-      </li>`; }).join("")}</ol>
-    ${courante === -1 ? `<button class="principal vert large" id="pas-fin">✓ Recette terminée</button>` : `<p class="aide centre">Touche une étape pour la cocher.</p>`}`;
-  $$(".pas-liste li").forEach((li) => (li.onclick = () => { const k = +li.dataset.k; faites.has(k) ? faites.delete(k) : faites.add(k); rendrePas(); }));
-  if ($("#pas-fin")) $("#pas-fin").onclick = () => {
-    const r = fiche.r; fermerPas();
+    <div class="pas-haut"><strong>${esc(r.t)}</strong><span class="aide">${fiche.n} pers.${fiche.mode && MODES[fiche.mode] ? " · " + esc(MODES[fiche.mode]) : ""} · l'écran reste allumé</span></div>
+    <div class="etapes-m grand">${etapes.map((e, k) => { const q = qtes(e); return `<div class="etape">
+      <div class="etape-t"><h4>Étape ${k + 1}</h4><span class="etape-ico">${icoEtape(r, e)}</span></div>
+      <p>${esc(e)}</p>${q.length ? `<div class="pas-ing">${q.map((g) => `<span>${esc(g.nom)} : <b>${esc(fmtQte(g.qte, g.u))}</b></span>`).join("")}</div>` : ""}</div>`; }).join("")}</div>
+    <button class="principal vert large" id="pas-fin">✓ Recette terminée</button>`;
+  $("#pas-fin").onclick = () => {
+    fermerPas();
     if (!(r.ia && !r.garde) && !faiteAujourdhui(r.id)) basculerFait(r, fiche.n);
     toast("Bon appétit ! Recette notée comme faite"); rendreFiche();
   };
