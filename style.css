@@ -37,8 +37,8 @@ main{padding:12px 16px calc(90px + var(--safe-b));max-width:900px;margin:0 auto}
 .meta b{color:var(--ink);font-weight:600}
 .modes{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .mode{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--basilic-f);color:var(--basilic);font-weight:600}
-.onglets{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);background:var(--carte);border-top:1px solid var(--ligne);padding-bottom:var(--safe-b)}
-.onglets button{border:0;background:none;padding:8px 0 10px;font-size:10.5px;color:var(--doux);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;min-height:56px}
+.onglets{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(7,1fr);background:var(--carte);border-top:1px solid var(--ligne);padding-bottom:var(--safe-b)}
+.onglets button{border:0;background:none;padding:8px 0 10px;font-size:10px;color:var(--doux);display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;min-height:56px}
 .onglets svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .onglets button.on{color:var(--tomate)}
 .badge{position:absolute;top:4px;left:calc(50% + 6px);background:var(--tomate);color:#fff;font-size:11px;border-radius:999px;padding:0 6px;min-width:18px}
@@ -228,3 +228,9 @@ button{-webkit-user-select:none;user-select:none}
 .pas-liste li.faite p{text-decoration:line-through}
 .pas-liste li.faite .pas-num{background:var(--basilic);color:#fff}
 .centre{text-align:center}
+.carte-rs{background:var(--carte);border:1px solid var(--ligne);border-radius:16px;padding:16px}
+.carte-rs h2{margin:0 0 6px;font-size:20px;line-height:1.2}
+.carte-rs details{margin-top:10px;font-size:14px}
+.carte-rs summary{color:var(--tomate);font-weight:600;cursor:pointer;padding:6px 0}
+.etat-rs{margin:10px 0 0;font-weight:600;color:var(--ink)}
+textarea{font-family:inherit}

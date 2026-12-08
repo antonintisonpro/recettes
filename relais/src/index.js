@@ -249,9 +249,15 @@ async function recetteDepuisTexte(env, body) {
   let texte = String(body.texte || "").slice(0, 4000);
   let vignette = null;
   const lienBrut = String(body.lien || "") || (texte.match(/https:\/\/\S*tiktok\.com\S*/) || [""])[0];
+  const lienYT = String(body.lien || "") || (texte.match(/https:\/\/\S*(youtube\.com|youtu\.be)\S*/) || [""])[0];
   if (/tiktok\.com/.test(lienBrut)) {
     const t = await infosTikTok(lienBrut.trim());
     if (t && t.titre) { texte += "\n\n[Description de la vidéo TikTok" + (t.auteur ? " de " + t.auteur : "") + "]\n" + t.titre.slice(0, 3000); vignette = t.vignette; }
+  } else if (/youtube\.com|youtu\.be/.test(lienYT)) {
+    try {
+      const r = await fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(lienYT.trim()));
+      if (r.ok) { const j = await r.json(); if (j.title) { texte += "\n\n[Titre de la vidéo YouTube]\n" + String(j.title).slice(0, 300) + "\n(Seul le titre est disponible : propose la recette classique correspondante.)"; vignette = /^https:\/\//.test(j.thumbnail_url || "") ? j.thumbnail_url : null; } }
+    } catch {}
   }
   if (body.image) {
     const lu = await texteDeCapture(env, body.image).catch(() => "");

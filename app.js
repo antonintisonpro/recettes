@@ -117,7 +117,7 @@ function appliquerLocal(o) {
   else if (o.action === "upsert") { const i = t.findIndex((r) => r.id === o.row.id); if (i >= 0) t[i] = { ...t[i], ...o.row }; else t.push(o.row); }
   else if (o.action === "clear_done") S.items = t.filter((r) => !r.done);
 }
-setInterval(() => { if (document.visibilityState === "visible" && !qEnCours) charger(); }, 4000);
+setInterval(() => { if (document.visibilityState === "visible" && !qEnCours) charger(); }, 5000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") charger(); });
 
 // ---------- Nutrition (même calcul que scripts/nutrition.py) ----------
@@ -271,7 +271,8 @@ function filtrer() {
   const exclus = norm(LS.get("exclus", "")).split(/[,;]+/).map((x) => x.trim()).filter((x) => x.length > 1);
   let l = toutes().filter((r) => {
     if (exclus.length && exclus.some((x) => texteRecherche(r).includes(x))) return false;
-    if (F.cat && r.cat !== F.cat) return false;
+    if (F.cat === "ajout") { if (!(r.ajout || r.importe || r.ia)) return false; }
+    else if (F.cat && r.cat !== F.cat) return false;
     if (F.mode && !(r.modes || []).includes(F.mode)) return false;
     if (F.viande && !profil(r).v.includes(F.viande)) return false;
     if (F.accomp && !profil(r).a.includes(F.accomp)) return false;
@@ -396,7 +397,8 @@ function rendreFiche() {
           <button class="secondaire" id="b-semaine">📅 Pour la semaine</button>
         </div>
       </div>
-      ${r.source && /^https:\/\//.test(r.source) ? `<p class="credit">Source : <a href="${esc(r.source)}" target="_blank" rel="noopener">voir la recette d'origine</a></p>` : ""}`,
+      ${r.source && /^https:\/\//.test(r.source) ? `<p class="credit">Source : <a href="${esc(r.source)}" target="_blank" rel="noopener">voir la vidéo / recette d'origine</a></p>` : ""}
+      ${(r.ajout || r.importe || (r.ia && r.garde)) ? `<button class="lien-code" id="b-suppr">Supprimer cette recette</button>` : ""}`,
     ing: `<div class="bloc">${portions}</div><ul class="ing">${ings.map((i) => `<li><span>${esc(i.nom)}</span><span>${i.brut ? "" : esc(fmtQte(i.qte, i.u))}</span></li>`).join("")}</ul>
       <div class="boutons"><button class="secondaire" id="b-courses">🛒 Ajouter aux courses</button></div>`,
     etapes: `${choixMode ? `<div class="bloc">${choixMode}</div>` : ""}<ol class="etapes">${etapes.map((e) => `<li>${esc(e)}</li>`).join("")}</ol>
@@ -429,6 +431,10 @@ function rendreFiche() {
   on("b-fav", () => { basculerFav(r.id); rendreFiche(); });
   on("b-fait", () => { basculerFait(r, n); rendreFiche(); });
   on("b-suivre", () => ouvrirPas());
+  on("b-suppr", () => {
+    if ($("#b-suppr").dataset.ok !== "1") { $("#b-suppr").dataset.ok = "1"; $("#b-suppr").textContent = "Touche encore pour confirmer la suppression"; return; }
+    ops([{ table: "imports", action: "delete", id: r.id }]); cacheToutes = null; fermerFiche(); toast("Recette supprimée");
+  });
   on("b-garder", () => {
     const data = { ...r }; delete data._pf; delete data._txt; delete data.n;
     ops([{ table: "imports", action: "upsert", row: { id: r.id, data, who: moi, ts: Date.now() } }]);
@@ -601,7 +607,7 @@ function clicGrille(e) {
     majSelection();
   } else ouvrirFiche(c.dataset.id);
 }
-["#liste-recettes", "#liste-favoris", "#liste-ia"].forEach((s) => ($(s).onclick = clicGrille));
+["#liste-recettes", "#liste-favoris", "#liste-ia", "#liste-reseaux"].forEach((s) => ($(s).onclick = clicGrille));
 
 // ---------- Frigo (IA) ----------
 let frN = LS.get("personnes", 2), frMode = LS.get("appareil", "") || "air", frCat = "sale";
@@ -660,14 +666,14 @@ function rendreMois() {
 }
 
 // ---------- Rendu global & navigation ----------
-function rendreGrilles() { rendreRecettes(); rendreFavoris(); rendreIA(); }
+function rendreGrilles() { rendreRecettes(); rendreFavoris(); rendreIA(); rendreReseaux(); }
 function rendreTout() { cacheToutes = null; rendreGrilles(); rendreCourses(); rendreSemaine(); rendreMois(); if (fiche && !qEnCours) rendreFiche(); }
-const TITRES = { recettes: "Recettes", favoris: "Favoris", frigo: "Mon frigo", semaine: "Idées de la semaine", courses: "Liste de courses", mois: "Suivi des plats" };
+const TITRES = { recettes: "Recettes", favoris: "Favoris", reseaux: "Réseaux", frigo: "Mon frigo", semaine: "Idées de la semaine", courses: "Liste de courses", mois: "Suivi des plats" };
 function vue(n) {
   $$(".vue").forEach((v) => v.classList.toggle("active", v.id === "v-" + n));
   $$(".onglets button").forEach((b) => b.classList.toggle("on", b.dataset.vue === n));
   $("#titre").textContent = TITRES[n];
-  $("#b-select").style.display = ["recettes", "favoris", "frigo"].includes(n) ? "" : "none";
+  $("#b-select").style.display = ["recettes", "favoris", "frigo", "reseaux"].includes(n) ? "" : "none";
   window.scrollTo(0, 0);
 }
 $$(".onglets button").forEach((b) => (b.onclick = () => vue(b.dataset.vue)));
@@ -839,45 +845,46 @@ function reduireImage(fichier, max, qualite) {
   });
 }
 let ajoutImage = null, ajoutPhoto = null;
-function ouvrirAjout() {
-  ajoutImage = ajoutPhoto = null;
-  ouvrirPanneau(`<div class="contenu"><h2>Ajouter une recette</h2>
-    <p class="aide">Vue sur Instagram, TikTok, YouTube ou chez quelqu'un : l'IA la met au propre avec ingrédients, étapes et valeurs nutritionnelles.</p>
-    <ol class="etapes petit">
-      <li>Sur la vidéo, fais une <b>capture d'écran</b> du moment où la recette est écrite (ou de la description).</li>
-      <li>Et/ou <b>copie la description</b> et colle-la ci-dessous. Tu peux aussi <b>dicter</b> la recette avec le micro du clavier.</li>
-    </ol>
-    <label class="bouton-fichier secondaire">📷 Ajouter une capture ou une photo<input type="file" id="aj-img" accept="image/*" hidden></label>
-    <div id="aj-apercu" class="apercu" hidden></div>
-    <textarea id="aj-txt" rows="6" placeholder="Colle ou dicte la recette ici (ingrédients, quantités, étapes…)"></textarea>
-    <input id="aj-lien" class="champ" placeholder="Lien de la vidéo TikTok (Partager › Copier le lien)" autocomplete="off" inputmode="url">
-    <p class="aide">Avec un lien TikTok, l'appli lit toute seule la description de la vidéo. Si la recette n'est que dans la vidéo, ajoute une capture d'écran.</p>
-    <button id="aj-go" class="principal large">Créer la fiche</button>
-    <p id="aj-etat" class="aide"></p></div>`);
-  $("#aj-img").onchange = async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    try {
-      ajoutImage = await reduireImage(f, 1100, 0.75); ajoutPhoto = await reduireImage(f, 640, 0.7);
-      $("#aj-apercu").hidden = false; $("#aj-apercu").innerHTML = `<img src="${ajoutPhoto}" alt="">`;
-    } catch { toast("Image illisible"); }
-  };
-  $("#aj-go").onclick = async () => {
-    const texte = $("#aj-txt").value.trim(), lien = $("#aj-lien").value.trim();
-    if (document.activeElement) document.activeElement.blur();
-    if (!texte && !lien && !ajoutImage) { $("#aj-etat").textContent = "Ajoute une capture d'écran, colle la recette ou le lien de la vidéo."; return; }
-    const b = $("#aj-go"); b.disabled = true;
-    $("#aj-etat").innerHTML = `<span class="chargement"></span>L'IA lit la recette… (10 à 40 secondes)`;
-    $("#aj-etat").scrollIntoView({ block: "center" });
-    try {
-      const { recette } = await api("/api/ajout", { texte, lien, image: ajoutImage });
-      if (ajoutPhoto) recette.photo = ajoutPhoto;
-      iaTemp[recette.id] = recette; nutrition(recette);
-      fermerPanneau(); ouvrirFiche(recette.id);
-    } catch (e) { $("#aj-etat").textContent = "Ça n'a pas marché : " + e.message; $("#aj-etat").scrollIntoView({ block: "center" }); }
-    finally { b.disabled = false; }
-  };
+function ouvrirAjout() { vue("reseaux"); fermerFiche(); setTimeout(() => $("#rs-lien").focus(), 100); }
+$("#rs-img").onchange = async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    ajoutImage = await reduireImage(f, 1100, 0.75); ajoutPhoto = await reduireImage(f, 640, 0.7);
+    $("#rs-apercu").hidden = false; $("#rs-apercu").innerHTML = `<img src="${ajoutPhoto}" alt="">`;
+  } catch { toast("Image illisible"); }
+};
+let rsEnCours = false;
+async function creerReseau() {
+  if (rsEnCours) return;
+  const texte = $("#rs-txt").value.trim(), lien = $("#rs-lien").value.trim();
+  if (document.activeElement) document.activeElement.blur();
+  if (!texte && !lien && !ajoutImage) { $("#rs-etat").textContent = "Colle d'abord le lien de la vidéo."; return; }
+  if (/instagram\.com/.test(lien) && !texte && !ajoutImage) {
+    $("#rs-plus").open = true;
+    $("#rs-etat").textContent = "Instagram ne laisse pas lire ses vidéos : ajoute une capture d'écran de la recette (ou colle la description) ci-dessous, puis touche « Créer la recette ».";
+    return;
+  }
+  rsEnCours = true; const b = $("#rs-go"); b.disabled = true;
+  $("#rs-etat").innerHTML = `<span class="chargement"></span>Lecture de la vidéo et création de la recette… (10 à 40 secondes)`;
+  try {
+    const { recette } = await api("/api/ajout", { texte, lien, image: ajoutImage });
+    if (ajoutPhoto) recette.photo = ajoutPhoto;
+    ops([{ table: "imports", action: "upsert", row: { id: recette.id, data: { ...recette }, who: moi, ts: Date.now() } }]);
+    cacheToutes = null;
+    $("#rs-lien").value = ""; $("#rs-txt").value = ""; ajoutImage = ajoutPhoto = null; $("#rs-apercu").hidden = true; $("#rs-plus").open = false;
+    $("#rs-etat").textContent = "✓ « " + recette.t + " » est ajoutée ci-dessous.";
+    ouvrirFiche(recette.id);
+  } catch (e) { $("#rs-etat").textContent = "Ça n'a pas marché : " + e.message; }
+  finally { rsEnCours = false; b.disabled = false; }
 }
-$("#b-ajout").onclick = ouvrirAjout;
+$("#rs-go").onclick = creerReseau;
+$("#rs-lien").addEventListener("input", (e) => {
+  if (/^https:\/\/\S*(tiktok|youtube|youtu\.be)\S*$/.test(e.target.value.trim())) setTimeout(creerReseau, 300);
+});
+function rendreReseaux() {
+  const l = toutes().filter((r) => r.ajout || r.importe);
+  poserGrille($("#liste-reseaux"), l, "Pas encore de recette des réseaux. Colle un lien ci-dessus.");
+}
 
 // Réglages
 async function ouvrirReglages() {
