@@ -57,6 +57,15 @@ async function checkPin(req, env) {
   return (await sha(pin)) === stored ? "ok" : "bad";
 }
 
+async function noterErreur(env, source, msg, ua, v) {
+  try {
+    await env.DB.batch([
+      env.DB.prepare("INSERT INTO erreurs (ts, source, msg, ua, v) VALUES (?,?,?,?,?)").bind(Date.now(), source, String(msg).slice(0, 800), String(ua || "").slice(0, 200), String(v || "")),
+      env.DB.prepare("DELETE FROM erreurs WHERE id NOT IN (SELECT id FROM erreurs ORDER BY id DESC LIMIT 300)"),
+    ]);
+  } catch {}
+}
+
 async function state(env) {
   const since = Date.now() - 1000 * 60 * 60 * 24 * 90;
   const [items, ideas, history, imports, favs] = await Promise.all([
@@ -309,7 +318,9 @@ export default {
 
     try {
       if (p === "/" || p === "/api/health") {
-        return json(req, { ok: true, service: "recettes-relais", rev: await rev(env) });
+        const r = await rev(env);
+        const err = await env.DB.prepare("SELECT COUNT(*) n FROM erreurs WHERE traitee=0").first().catch(() => ({ n: -1 }));
+        return json(req, { ok: true, service: "recettes-relais", rev: r, base: "ok", erreurs_a_traiter: err ? err.n : -1 });
       }
 
       if (p === "/api/setup" && req.method === "POST") {
@@ -327,6 +338,7 @@ export default {
       if (p === "/api/log" && req.method === "POST") {
         const body = await req.json().catch(() => ({}));
         console.log("ERREUR APPLI", JSON.stringify(body).slice(0, 800));
+        await noterErreur(env, "appli", body.msg, body.ua, body.v);
         return json(req, { ok: true });
       }
 
@@ -398,6 +410,7 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
       return json(req, { error: "Introuvable" }, 404);
     } catch (e) {
       console.log("ERREUR RELAIS", p, String(e && e.stack || e));
+      if (!/Colle |La vidéo ne contient pas|Question vide/.test(String(e && e.message))) await noterErreur(env, "relais " + p, String(e && e.stack || e), req.headers.get("User-Agent"), "");
       return json(req, { error: String(e && e.message || "Erreur du relais"), detail: String(e && e.message) }, 500);
     }
   },
