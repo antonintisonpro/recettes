@@ -751,18 +751,28 @@ function deverrouiller() { deverrouille = true; saisie = ""; majPoints(); $("#ve
 function verrouiller() {
   if (!pin || !moi) return;
   deverrouille = false; saisie = ""; majPoints();
-  $("#v-msg").textContent = LS.get("faceid", null) ? "Face ID ou code famille" : "Entre le code famille";
-  $("#v-pave").hidden = false; $("#v-points").hidden = false; $("#v-activer").hidden = true; $("#v-plustard").hidden = true;
-  $("#v-faceid").classList.toggle("cache", !LS.get("faceid", null));
+  const fid = !!LS.get("faceid", null);
+  $("#verrou").classList.toggle("mode-faceid", fid);
+  $("#v-msg").textContent = fid ? "Touchez l'écran pour Face ID" : "Entre le code famille";
+  $("#v-pave").hidden = fid; $("#v-points").hidden = fid; $("#v-activer").hidden = true; $("#v-plustard").hidden = true;
+  $("#v-faceid-grand").hidden = !fid; $("#v-code").hidden = !fid;
+  $("#v-faceid").classList.toggle("cache", !fid);
   $("#verrou").hidden = false;
-  if (LS.get("faceid", null)) setTimeout(essayerFaceID, 300);
+  if (fid) setTimeout(essayerFaceID, 150);
 }
+let fidEnCours = false;
 async function essayerFaceID() {
-  const id = LS.get("faceid", null); if (!id || deverrouille) return;
+  const id = LS.get("faceid", null); if (!id || deverrouille || fidEnCours) return;
+  fidEnCours = true;
   try {
     await navigator.credentials.get({ publicKey: { challenge: alea(32), allowCredentials: [{ id: deb64(id), type: "public-key", transports: ["internal"] }], userVerification: "required", timeout: 60000 } });
-    deverrouiller();
-  } catch { $("#v-msg").textContent = "Touche l'icône Face ID ou tape le code"; }
+    fidEnCours = false; deverrouiller();
+  } catch { fidEnCours = false; $("#v-msg").textContent = "Touchez l'écran pour Face ID"; }
+}
+function afficherCode() {
+  $("#verrou").classList.remove("mode-faceid");
+  $("#v-pave").hidden = false; $("#v-points").hidden = false; $("#v-faceid-grand").hidden = true; $("#v-code").hidden = true;
+  $("#v-msg").textContent = "Entre le code famille";
 }
 async function activerFaceID() {
   try {
@@ -782,6 +792,12 @@ async function proposerFaceID() {
 }
 $("#v-plustard").onclick = () => { LS.set("faceid-non", true); deverrouiller(); };
 $("#v-activer").onclick = activerFaceID;
+// En mode Face ID : un simple appui n'importe où sur l'écran lance Face ID (iOS exige un geste).
+$("#verrou").addEventListener("click", (e) => {
+  if (!$("#verrou").classList.contains("mode-faceid")) return;
+  if (e.target.closest("#v-code")) return afficherCode();
+  essayerFaceID();
+});
 $("#verrou").addEventListener("dblclick", (e) => e.preventDefault());
 $("#v-pave").onclick = (e) => {
   const b = e.target.closest("button"); if (!b) return;

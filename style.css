@@ -210,3 +210,9 @@ button{-webkit-user-select:none;user-select:none}
 .pas-ing span{background:var(--basilic-f);color:var(--basilic);border-radius:8px;padding:5px 9px;font-size:13px}
 .pas-nav{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
 .pas-nav button:disabled{opacity:.4}
+.faceid-grand{display:flex;justify-content:center;margin:26px 0 30px}
+.faceid-grand[hidden]{display:none}
+.faceid-grand svg{width:96px;height:96px;fill:none;stroke:var(--tomate);stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.verrou.mode-faceid{cursor:pointer}
+.lien-code{border:0;background:none;color:var(--doux);font-size:15px;text-decoration:underline;padding:12px;min-height:44px}
+.pave[hidden],.points[hidden],.lien-code[hidden]{display:none}
