@@ -40,6 +40,7 @@ let photosOk = false;
 async function tablePhotos(env) {
   if (photosOk) return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, img TEXT NOT NULL, jour TEXT, ts INTEGER)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS ingphotos (id TEXT PRIMARY KEY, img TEXT NOT NULL, jour TEXT, ts INTEGER)").run();
   photosOk = true;
 }
 
@@ -350,6 +351,14 @@ export default {
       }
 
       // Photos de plats générées par l'IA (Workers AI, offre gratuite) : lecture publique, en cache
+      const mIng = p.match(/^\/ing\/([a-z0-9-]{1,60})\.jpg$/);
+      if (mIng && (req.method === "GET" || req.method === "HEAD")) {
+        await tablePhotos(env);
+        const r = await env.DB.prepare("SELECT img FROM ingphotos WHERE id=?").bind(mIng[1]).first();
+        if (!r) return new Response("", { status: 404, headers: cors(req) });
+        const bin = Uint8Array.from(atob(r.img), (c) => c.charCodeAt(0));
+        return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable", ...cors(req) } });
+      }
       const mPhoto = p.match(/^\/photo\/([a-z0-9-]{1,80})\.jpg$/);
       if (mPhoto && (req.method === "GET" || req.method === "HEAD")) {
         await tablePhotos(env);
@@ -402,6 +411,23 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
           messages: [{ role: "system", content: sys }, ...msgs], max_tokens: 600, temperature: 0.4, stream: true,
         });
         return new Response(flux, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", ...cors(req) } });
+      }
+
+      if (p === "/api/ingphoto" && req.method === "POST") {
+        const b = await req.json();
+        const id = String(b.id || "");
+        if (!/^[a-z0-9-]{1,60}$/.test(id)) return json(req, { error: "id" }, 400);
+        await tablePhotos(env);
+        if (await env.DB.prepare("SELECT 1 FROM ingphotos WHERE id=?").bind(id).first()) return json(req, { ok: true, deja: true });
+        const jour = new Date().toISOString().slice(0, 10);
+        const c = await env.DB.prepare("SELECT COUNT(*) n FROM ingphotos WHERE jour=?").bind(jour).first();
+        if (c && c.n >= 60) return json(req, { error: "quota du jour atteint" }, 429);
+        const nom = String(b.nom || id).slice(0, 80);
+        const prompt = `Minimalist studio photograph of a single grocery ingredient: "${nom}" (French name). Realistic, the raw ingredient as bought, centered, isolated on a pure white background, soft natural shadow, high detail, square. No text, no label, no brand, no plate, no hands.`;
+        const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
+        if (!out || !out.image) return json(req, { error: "génération impossible" }, 502);
+        await env.DB.prepare("INSERT OR REPLACE INTO ingphotos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, out.image, jour, Date.now()).run();
+        return json(req, { ok: true });
       }
 
       if (p === "/api/photo" && req.method === "POST") {

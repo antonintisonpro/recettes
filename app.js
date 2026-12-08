@@ -62,7 +62,37 @@ function iconeDe(nom, rayon) {
   for (const [re, f] of ICONES) if (re.test(n)) return f;
   return ICONE_RAYON[rayon || rayonDe(nom)] || "jar";
 }
-const imgIco = (nom, rayon, cls = "ico") => `<img class="${cls}" src="ing/${iconeDe(nom, rayon)}.png" alt="" loading="lazy">`;
+// Photo réelle de l'ingrédient (fond blanc, créée une fois par l'IA puis partagée) ; en attendant, l'icône
+const VIDES_ING = /\b(rapee?s?|en boite|au naturel|surgele(e|s)?|frais|fraiche|legere|entier|demi.ecreme|en poudre|bien mures?|de la veille|cuit|sans peau|en tranches?|bio|\d+ ?%|grosses?|petite?s?|moyens?|nouveaux|concasse(e|s)?)\b/g;
+function cleIng(nom) {
+  let n = norm(nom).replace(/\(.*?\)/g, " ").replace(VIDES_ING, " ").replace(/[^a-z ]/g, " ").trim().split(/\s+/).filter((w) => w && !/^(de|du|des|la|le|les|au|aux|a|en|et|d|l)$/.test(w)).slice(0, 4).map((w) => (w.length > 3 ? w.replace(/(s|x)$/, "") : w)).join("-");
+  return n.slice(0, 60) || "ingredient";
+}
+const ingOk = LS.get("ingOk", {}), ingVu = new Set(), fileIng = [];
+let ingTourne = false;
+async function tournerIng() {
+  if (ingTourne) return; ingTourne = true;
+  while (fileIng.length) {
+    const [k, nom] = fileIng.shift();
+    try {
+      let ok = (await fetch(API("/ing/" + k + ".jpg"), { method: "HEAD" })).ok;
+      if (!ok && pin && navigator.onLine) {
+        const r = await fetch(API("/api/ingphoto"), { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify({ id: k, nom }) });
+        if (r.status === 429) { fileIng.length = 0; break; }
+        ok = r.ok;
+      }
+      if (ok) { ingOk[k] = 1; LS.set("ingOk", ingOk); $$(`img[data-k="${k}"]`).forEach((im) => { im.src = API("/ing/" + k + ".jpg"); im.classList.add("reel"); }); }
+    } catch {}
+  }
+  ingTourne = false;
+}
+function srcIng(nom, rayon) {
+  const k = cleIng(nom);
+  if (ingOk[k]) return [API("/ing/" + k + ".jpg"), k, true];
+  if (!ingVu.has(k)) { ingVu.add(k); fileIng.push([k, nom]); setTimeout(tournerIng, 300); }
+  return ["ing/" + iconeDe(nom, rayon) + ".png", k, false];
+}
+const imgIco = (nom, rayon, cls = "ico") => { const [u, k, r] = srcIng(nom, rayon); return `<img class="${cls}${r ? " reel" : ""}" data-k="${k}" src="${u}" alt="" loading="lazy">`; };
 
 // ---------- État ----------
 let RECETTES = [];
@@ -555,7 +585,7 @@ function icoEtape(r, txt) {
   const t = norm(txt), vus = new Set(), out = [];
   for (const [nom, , , ry] of r.ing) {
     const k = motsCles(nom); if (!k.length || !k.some((w) => t.includes(w))) continue;
-    const f = iconeDe(nom, ry); if (vus.has(f)) continue; vus.add(f); out.push(`<img src="ing/${f}.png" alt="" loading="lazy">`);
+    const f = cleIng(nom); if (vus.has(f)) continue; vus.add(f); out.push(imgIco(nom, ry, ""));
     if (out.length === 3) break;
   }
   return out.join("");
@@ -1046,7 +1076,10 @@ function rendreMois() {
 function rendreGrilles() { rendreRecettes(); rendreFavoris(); rendreIA(); rendreReseaux(); rendreInspi(); }
 function rendreTout() { cacheToutes = null; aimePasCache = null; rendreFiltres(); rendreGrilles(); rendreCourses(); rendreSemaine(); rendreMois(); if (fiche && !qEnCours) rendreFiche(); }
 const TITRES = { recettes: "Recettes", favoris: "Favoris", reseaux: "Réseaux", frigo: "Idées repas", semaine: "Idées de la semaine", courses: "Liste de courses", mois: "Suivi des plats" };
-function vue(n) {
+const pileVues = [];
+function vue(n, retour) {
+  const act = ($(".vue.active") || {}).id;
+  if (!retour && act && act !== "v-" + n) { pileVues.push(act.slice(2)); if (pileVues.length > 20) pileVues.shift(); }
   $$(".vue").forEach((v) => v.classList.toggle("active", v.id === "v-" + n));
   $$(".onglets button").forEach((b) => b.classList.toggle("on", b.dataset.vue === n));
   $("#titre").textContent = TITRES[n];
@@ -1353,6 +1386,43 @@ async function ouvrirReglages() {
   $("#r-maj").onclick = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {} location.reload(); };
 }
 $("#b-reglages").onclick = ouvrirReglages;
+
+// ---------- Glisser du bord gauche vers la droite = retour (comme dans les applis) ----------
+function couchePremier() {
+  if (!$("#pas").hidden) return ["#pas", fermerPas];
+  if (!$("#panneau").hidden) return ["#panneau", fermerPanneau];
+  if (!$("#fiche").hidden) return ["#fiche", fermerFiche];
+  return null;
+}
+function retour() {
+  const c = couchePremier(); if (c) return c[1]();
+  if (!$("#filtres").hidden) { $("#filtres").hidden = true; return rendreFiltres(); }
+  const p = pileVues.pop(); if (p) vue(p, true);
+}
+{
+  let x0 = null, y0 = 0, dx = 0, el = null, horiz = null;
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches[0]; if (t.clientX > 34 || e.touches.length > 1) { x0 = null; return; }
+    x0 = t.clientX; y0 = t.clientY; dx = 0; horiz = null;
+    const c = couchePremier(); el = c ? $(c[0] + " .fiche-int") : $("main") || document.body;
+  }, { passive: true });
+  document.addEventListener("touchmove", (e) => {
+    if (x0 == null) return;
+    const t = e.touches[0]; dx = t.clientX - x0; const dy = t.clientY - y0;
+    if (horiz == null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) horiz = Math.abs(dx) > Math.abs(dy);
+    if (!horiz) return;
+    if (e.cancelable) e.preventDefault();
+    if (el && dx > 0) { el.style.transition = "none"; el.style.transform = `translateX(${dx}px)`; }
+  }, { passive: false });
+  document.addEventListener("touchend", () => {
+    if (x0 == null) return;
+    const ok = horiz && dx > 90;
+    if (el) { el.style.transition = "transform .2s ease"; el.style.transform = ok && couchePremier() ? "translateX(100%)" : ""; }
+    const e2 = el; setTimeout(() => { if (e2) { e2.style.transform = ""; e2.style.transition = ""; } }, ok ? 200 : 220);
+    if (ok) setTimeout(retour, couchePremier() ? 180 : 0);
+    x0 = null;
+  });
+}
 
 // ---------- Démarrage ----------
 if (!LS.get("verrouV2", false)) { LS.set("delaiVerrou", -1); LS.set("verrouV2", true); }
