@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Recettes">
+<meta name="theme-color" content="#fbfaf7">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Recettes</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <h1 id="titre">Recettes</h1>
+  <span id="sync" class="sync" title="Synchronisation"></span>
+</header>
+
+<main>
+  <!-- RECETTES -->
+  <section id="v-recettes" class="vue active">
+    <div class="recherche">
+      <input id="q" type="search" placeholder="Ex. poulet riz, pâtes, chocolat…" autocomplete="off">
+    </div>
+    <div class="chips" id="f-mode">
+      <button data-v="" class="on">Tout mode</button>
+      <button data-v="mc">Monsieur Cuisine</button>
+      <button data-v="air">Air fryer</button>
+      <button data-v="four">Four</button>
+      <button data-v="poele">Poêle / cocotte</button>
+      <button data-v="sans">Sans cuisson</button>
+    </div>
+    <div class="chips" id="f-cat">
+      <button data-v="" class="on">Salé et sucré</button>
+      <button data-v="sale">Salé</button>
+      <button data-v="sucre">Sucré</button>
+    </div>
+    <div class="ligne-tri">
+      <label>Trier
+        <select id="tri">
+          <option value="pert">Pertinence</option>
+          <option value="kcal">Moins de calories</option>
+          <option value="prot">Plus de protéines</option>
+          <option value="ratio">Meilleur ratio protéines / calories</option>
+          <option value="tps">Plus rapide</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="cache-faits"> Masquer les plats du mois</label>
+    </div>
+    <p id="nb" class="nb"></p>
+    <div id="liste-recettes" class="grille"></div>
+  </section>
+
+  <!-- SEMAINE -->
+  <section id="v-semaine" class="vue">
+    <div class="semaine-nav">
+      <button id="sem-prec" aria-label="Semaine précédente">‹</button>
+      <strong id="sem-label"></strong>
+      <button id="sem-suiv" aria-label="Semaine suivante">›</button>
+    </div>
+    <form id="form-idee" class="ajout">
+      <input id="idee-txt" placeholder="Ajouter une idée de repas…" autocomplete="off">
+      <button>Ajouter</button>
+    </form>
+    <p class="aide">Astuce : depuis une recette, « Proposer pour la semaine » l'ajoute ici.</p>
+    <div id="idees"></div>
+  </section>
+
+  <!-- COURSES -->
+  <section id="v-courses" class="vue">
+    <form id="form-article" class="ajout">
+      <input id="art-txt" placeholder="Ajouter un article (ex. 6 œufs)" autocomplete="off">
+      <button>Ajouter</button>
+    </form>
+    <div id="courses"></div>
+    <div class="actions-bas">
+      <button id="vider" class="secondaire">Retirer les articles cochés</button>
+    </div>
+  </section>
+
+  <!-- MOIS -->
+  <section id="v-mois" class="vue">
+    <div class="semaine-nav">
+      <button id="mois-prec" aria-label="Mois précédent">‹</button>
+      <strong id="mois-label"></strong>
+      <button id="mois-suiv" aria-label="Mois suivant">›</button>
+    </div>
+    <div class="compteurs" id="compteurs"></div>
+    <h2 class="sous">Salé</h2>
+    <div id="mois-sale"></div>
+    <h2 class="sous">Sucré</h2>
+    <div id="mois-sucre"></div>
+    <details class="import-aide">
+      <summary>Importer une recette Marmiton</summary>
+      <div id="import-info"></div>
+    </details>
+  </section>
+</main>
+
+<nav class="onglets">
+  <button data-vue="recettes" class="on"><svg viewBox="0 0 24 24"><path d="M4 11h16M5 11a7 7 0 0 0 14 0M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg>Recettes</button>
+  <button data-vue="semaine"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Semaine</button>
+  <button data-vue="courses"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>Courses<span id="badge-courses" class="badge"></span></button>
+  <button data-vue="mois"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Ce mois</button>
+</nav>
+
+<!-- Fiche recette -->
+<div id="fiche" class="fiche" hidden>
+  <div class="fiche-int">
+    <button class="fermer" id="fermer" aria-label="Fermer">×</button>
+    <div id="fiche-contenu"></div>
+  </div>
+</div>
+
+<!-- Mise en route -->
+<div id="setup" class="fiche" hidden>
+  <div class="fiche-int setup">
+    <h2>Bienvenue</h2>
+    <p>Qui utilise ce téléphone ?</p>
+    <div class="chips" id="qui">
+      <button data-v="Antonin">Antonin</button>
+      <button data-v="Léa">Léa</button>
+    </div>
+    <p>Code famille (le même pour vous deux, 4 chiffres ou plus).<br><small>La toute première fois, c'est ce code qui sera enregistré.</small></p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" placeholder="Code famille">
+    <p id="setup-err" class="err"></p>
+    <button id="setup-ok" class="principal">C'est parti</button>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
