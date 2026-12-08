@@ -353,3 +353,20 @@ img.reel{border-radius:12px;background:#fff;object-fit:cover}
 #pas .pas-ing{margin-top:8px}
 #pas{z-index:40}#panneau{z-index:35}
 .tout-cocher{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.tout-cocher button{min-height:40px;font-size:14px}
+/* Cuisiner : la liste des étapes en entier, sur toute la hauteur */
+#pas.pop{align-items:flex-end;padding:calc(10px + var(--safe-t)) 0 0}
+#pas .fiche-int{max-width:720px;width:100%;height:calc(100vh - 10px - var(--safe-t));max-height:none;border-radius:20px 20px 0 0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 18px calc(30px + var(--safe-b))}
+/* icônes d'ingrédients plus petites et discrètes */
+.ing-grille{grid-template-columns:repeat(4,1fr);gap:12px 8px}
+.ing-img{border-radius:14px;box-shadow:none;border:1px solid var(--ligne);background:#fff}
+.ing-img img{width:46%;height:46%}
+.ing-img img.reel{width:100%;height:100%;border-radius:13px}
+.ing-c p{font-size:13px}
+.etape-ico img{width:22px;height:22px;opacity:.9}
+.etape-ico img.reel{width:30px;height:30px}
+.ico-art{width:22px;height:22px}
+.ico-art.reel{width:34px;height:34px}
+.ico-mini{width:15px;height:15px}
+/* fiche : hauteur réelle de l'écran iPhone + croix hors de la zone qui défile */
+#fiche.pop .fiche-int,#pas .fiche-int{height:calc(100dvh - 10px - var(--safe-t));max-height:calc(100dvh - 10px - var(--safe-t))}
+#fiche>.fermer{position:fixed;top:calc(22px + var(--safe-t));right:16px;z-index:31;width:42px;height:42px;font-size:28px}

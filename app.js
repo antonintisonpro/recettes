@@ -77,9 +77,9 @@ async function tournerIng() {
     try {
       let ok = (await fetch(API("/ing/" + k + ".jpg"), { method: "HEAD" })).ok;
       if (!ok && pin && navigator.onLine) {
-        const r = await fetch(API("/api/ingphoto"), { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify({ id: k, nom }) });
-        if (r.status === 429) { fileIng.length = 0; break; }
-        ok = r.ok;
+        const st = await genererImage("/api/ingphoto", { id: k, nom }, 220, 0.82);
+        if (st === 429) { fileIng.length = 0; break; }
+        ok = st === 200;
       }
       if (ok) { ingOk[k] = 1; LS.set("ingOk", ingOk); $$(`img[data-k="${k}"]`).forEach((im) => { im.src = API("/ing/" + k + ".jpg"); im.classList.add("reel"); }); }
     } catch {}
@@ -363,6 +363,22 @@ function photoPour(r) {
   }).catch(() => null);
   return enCours[cle];
 }
+// L'IA crée une grande image : on la réduit sur le téléphone avant de la garder (photos légères)
+function reduire64(b64, max, q) {
+  return new Promise((ok, ko) => {
+    const im = new Image();
+    im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)); const c = document.createElement("canvas"); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); ok(c.toDataURL("image/jpeg", q)); };
+    im.onerror = ko; im.src = "data:image/jpeg;base64," + b64;
+  });
+}
+async function genererImage(ep, corps, max, q) {
+  const post = (b) => fetch(API(ep), { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify(b) });
+  const r = await post(corps); if (!r.ok) return r.status;
+  const j = await r.json(); if (j.deja) return 200;
+  if (!j.image) return 500;
+  const petit = await reduire64(j.image, max, q);
+  return (await post({ id: corps.id, image: petit })).status;
+}
 // Pas de vraie photo vérifiée : photo du plat créée par l'IA (une seule fois, puis gardée par le relais)
 const iaEnCours = {};
 function photoIA(r) {
@@ -372,8 +388,7 @@ function photoIA(r) {
   return (iaEnCours[r.id] = fetch(url, { method: "HEAD" }).then(async (x) => {
     if (!x.ok) {
       if (!pin || !navigator.onLine) return null;
-      const res = await fetch(API("/api/photo"), { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify({ id: r.id, titre: r.t, ingredients: resumeIng(r) }) });
-      if (!res.ok) return null;
+      if ((await genererImage("/api/photo", { id: r.id, titre: r.t, ingredients: resumeIng(r) }, 900, 0.8)) !== 200) return null;
     }
     const m = LS.get("photoIA", {}); m[r.id] = 1; LS.set("photoIA", m);
     return { url, ia: true };

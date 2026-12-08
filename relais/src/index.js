@@ -419,6 +419,13 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         if (!/^[a-z0-9-]{1,60}$/.test(id)) return json(req, { error: "id" }, 400);
         await tablePhotos(env);
         if (await env.DB.prepare("SELECT 1 FROM ingphotos WHERE id=?").bind(id).first()) return json(req, { ok: true, deja: true });
+        // 2e temps : l'appli renvoie l'image réduite (légère) et on la garde
+        if (b.image) {
+          const img = String(b.image).replace(/^data:image\/jpeg;base64,/, "");
+          if (img.length > 400000 || !/^[A-Za-z0-9+/=]+$/.test(img)) return json(req, { error: "image" }, 400);
+          await env.DB.prepare("INSERT OR REPLACE INTO ingphotos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, img, new Date().toISOString().slice(0, 10), Date.now()).run();
+          return json(req, { ok: true });
+        }
         const jour = new Date().toISOString().slice(0, 10);
         const c = await env.DB.prepare("SELECT COUNT(*) n FROM ingphotos WHERE jour=?").bind(jour).first();
         if (c && c.n >= 60) return json(req, { error: "quota du jour atteint" }, 429);
@@ -426,8 +433,7 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         const prompt = `Minimalist studio photograph of a single grocery ingredient: "${nom}" (French name). Realistic, the raw ingredient as bought, centered, isolated on a pure white background, soft natural shadow, high detail, square. No text, no label, no brand, no plate, no hands.`;
         const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
         if (!out || !out.image) return json(req, { error: "génération impossible" }, 502);
-        await env.DB.prepare("INSERT OR REPLACE INTO ingphotos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, out.image, jour, Date.now()).run();
-        return json(req, { ok: true });
+        return json(req, { ok: true, image: out.image });
       }
 
       if (p === "/api/photo" && req.method === "POST") {
@@ -436,6 +442,13 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         if (!/^[a-z0-9-]{1,80}$/.test(id)) return json(req, { error: "id" }, 400);
         await tablePhotos(env);
         if (await env.DB.prepare("SELECT 1 FROM photos WHERE id=?").bind(id).first()) return json(req, { ok: true, deja: true });
+        // 2e temps : l'appli renvoie l'image réduite (légère) et on la garde
+        if (b.image) {
+          const img = String(b.image).replace(/^data:image\/jpeg;base64,/, "");
+          if (img.length > 400000 || !/^[A-Za-z0-9+/=]+$/.test(img)) return json(req, { error: "image" }, 400);
+          await env.DB.prepare("INSERT OR REPLACE INTO photos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, img, new Date().toISOString().slice(0, 10), Date.now()).run();
+          return json(req, { ok: true });
+        }
         // garde-fou : 50 images par jour maximum pour rester dans le gratuit
         const jour = new Date().toISOString().slice(0, 10);
         const c = await env.DB.prepare("SELECT COUNT(*) n FROM photos WHERE jour=?").bind(jour).first();
@@ -444,8 +457,7 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         const prompt = `Professional food photography of the French home-cooked dish "${titre}", made with ${ing}. Served on a plate on a rustic wooden table, natural daylight, appetizing, realistic, close-up three-quarter view, shallow depth of field. No text, no people, no hands.`;
         const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 6 });
         if (!out || !out.image) return json(req, { error: "génération impossible" }, 502);
-        await env.DB.prepare("INSERT OR REPLACE INTO photos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, out.image, jour, Date.now()).run();
-        return json(req, { ok: true });
+        return json(req, { ok: true, image: out.image });
       }
 
       if (p === "/api/pin" && req.method === "POST") {
