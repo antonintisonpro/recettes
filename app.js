@@ -1126,6 +1126,14 @@ $("#courses").onclick = (e) => {
   const del = e.target.closest("[data-del]");
   if (del) { e.preventDefault(); ops([{ table: "items", action: "delete", id: del.dataset.del }]); }
 };
+function toutCocher(v) {
+  const l = (S.items || []).filter((x) => x.rayon !== "p" && !!x.done !== v);
+  if (!l.length) return toast(v ? "Tout est déjà coché" : "Rien n'est coché");
+  ops(l.map((x) => ({ table: "items", action: "upsert", row: { ...x, done: v ? 1 : 0 } })));
+  toast(v ? `${l.length} articles cochés` : `${l.length} articles décochés`);
+}
+$("#tout-cocher").onclick = () => toutCocher(true);
+$("#tout-decocher").onclick = () => toutCocher(false);
 $("#courses").onchange = (e) => {
   const id = e.target.dataset.id; if (!id) return;
   const it = S.items.find((x) => x.id === id);

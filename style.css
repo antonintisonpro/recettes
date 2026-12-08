@@ -352,3 +352,4 @@ img.reel{border-radius:12px;background:#fff;object-fit:cover}
 .etapes-m.grand .etape-t h4{font-size:18px}
 #pas .pas-ing{margin-top:8px}
 #pas{z-index:40}#panneau{z-index:35}
+.tout-cocher{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.tout-cocher button{min-height:40px;font-size:14px}
