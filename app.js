@@ -52,25 +52,56 @@ function setSync(c) { $("#sync").className = "sync " + c; }
 async function charger(force) {
   if (!pin) return;
   try {
+    if (attente.length) { await envoyer(); if (attente.length) return; }
     const { rev } = await api("/api/rev");
     if (force || rev !== S.rev) {
-      S = await api("/api/state"); S.favs = S.favs || [];
-      LS.set("etat", S); idxHisto = null;
+      const neuf = await api("/api/state"); neuf.favs = neuf.favs || [];
+      if (attente.length) return;
+      S = neuf; LS.set("etat", S); idxHisto = null;
       rendreTout();
     }
-    setSync("ok");
+    majReseau();
   } catch (e) {
-    setSync("err");
+    majReseau(); setSync("err");
     if (e.status === 401 || e.status === 428) { pin = null; LS.set("pin", null); ouvrirSetup(); }
   }
 }
-let file = Promise.resolve();
+// File d'attente des modifications : gardée sur le téléphone tant que le réseau manque.
+let attente = LS.get("attente", []);
+let envoiEnCours = false;
 function ops(liste) {
   for (const o of liste) appliquerLocal(o);
-  LS.set("etat", S); idxHisto = null;
+  attente.push(...liste);
+  LS.set("attente", attente); LS.set("etat", S); idxHisto = null;
   rendreTout();
-  file = file.then(() => api("/api/ops", { ops: liste }).then((r) => { S.rev = r.rev; LS.set("etat", S); setSync("ok"); }).catch(() => { setSync("err"); toast("Pas de connexion, réessaie dans un instant"); }));
+  envoyer();
 }
+async function envoyer() {
+  if (envoiEnCours || !attente.length || !pin) return majReseau();
+  envoiEnCours = true;
+  const lot = attente.slice(0, 150);
+  try {
+    const r = await api("/api/ops", { ops: lot });
+    attente = attente.slice(lot.length); LS.set("attente", attente);
+    S.rev = r.rev; LS.set("etat", S);
+    envoiEnCours = false;
+    if (attente.length) return envoyer();
+  } catch { envoiEnCours = false; }
+  majReseau();
+}
+function majReseau() {
+  const horsLigne = !navigator.onLine || (attente.length && !envoiEnCours);
+  setSync(horsLigne ? "err" : "ok");
+  const b = $("#bandeau-hl");
+  if (b) {
+    b.hidden = !horsLigne;
+    b.textContent = attente.length
+      ? `Hors connexion : ${attente.length} modification${attente.length > 1 ? "s" : ""} en attente, envoi automatique au retour du réseau.`
+      : "Hors connexion : tu peux utiliser la liste, elle se synchronisera au retour du réseau.";
+  }
+}
+window.addEventListener("online", () => { envoyer(); charger(); });
+window.addEventListener("offline", majReseau);
 function appliquerLocal(o) {
   const t = S[o.table];
   if (!t) return;
@@ -699,6 +730,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 // ---------- Démarrage ----------
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 Promise.all([
   fetch("data/recettes.json?v=" + Date.now()).then((r) => r.json()),
   fetch("data/nutrition.json?v=" + Date.now()).then((r) => r.json()).catch(() => null),

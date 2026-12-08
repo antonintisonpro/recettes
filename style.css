@@ -164,3 +164,7 @@ textarea,.champ{width:100%;font-size:16px;padding:12px 14px;border:1px solid var
 .pave svg{width:34px;height:34px;fill:none;stroke:var(--tomate);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pave button[data-k="faceid"].cache{visibility:hidden}
 #v-activer,#v-plustard{margin-top:14px;width:100%}
+.bandeau-hl{background:var(--tomate-f);color:var(--tomate);border-radius:12px;padding:10px 12px;font-size:14px;font-weight:600;margin:0 0 12px}
+.bandeau-hl[hidden]{display:none}
+html,body,button,a,input,label,select,textarea,.carte{touch-action:manipulation}
+button{-webkit-user-select:none;user-select:none}
