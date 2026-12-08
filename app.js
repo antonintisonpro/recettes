@@ -753,6 +753,7 @@ function majPoints() { $$("#v-points i").forEach((p, i) => p.classList.toggle("o
 function deverrouiller() { deverrouille = true; saisie = ""; majPoints(); $("#verrou").hidden = true; }
 function verrouiller() {
   if (!pin || !moi) return;
+  if (LS.get("delaiVerrou", 2) < 0) return deverrouiller();
   deverrouille = false; saisie = ""; majPoints();
   const fid = !!LS.get("faceid", null);
   $("#verrou").classList.toggle("mode-faceid", fid);
@@ -890,7 +891,7 @@ async function ouvrirReglages() {
     <div class="ligne-r col"><span>Ingrédients à ne jamais proposer</span><input id="r-exclus" class="champ" value="${esc(LS.get("exclus", ""))}" placeholder="ex. champignons, chorizo"><small class="aide">Séparés par des virgules. Les recettes qui en contiennent sont masquées.</small></div>
     <h3>Sécurité</h3>
     <div class="ligne-r"><span>Face ID</span>${dispo ? `<button id="r-faceid" class="mini ${fid ? "on" : ""}">${fid ? "Activé" : "Désactivé"}</button>` : `<small class="aide">Indisponible sur cet appareil</small>`}</div>
-    <div class="ligne-r col"><span>Verrouiller l'appli</span><div class="chips" id="r-delai">${[[2, "Après 2 min"], [10, "Après 10 min"], [0, "Seulement au lancement"]].map(([k, v]) => `<button data-v="${k}" class="${k === delai ? "on" : ""}">${v}</button>`).join("")}</div></div>
+    <div class="ligne-r col"><span>Verrouiller l'appli</span><div class="chips" id="r-delai">${[[-1, "Jamais (l'iPhone est déjà verrouillé)"], [2, "Après 2 min"], [10, "Après 10 min"], [0, "Seulement au lancement"]].map(([k, v]) => `<button data-v="${k}" class="${k === delai ? "on" : ""}">${v}</button>`).join("")}</div></div>
     <div class="ligne-r col"><span>Changer le code famille</span>
       <div class="ajout"><input id="r-ancien" type="password" inputmode="numeric" maxlength="4" placeholder="Ancien"><input id="r-nouveau" type="password" inputmode="numeric" maxlength="4" placeholder="Nouveau"><button id="r-code">OK</button></div>
       <small class="aide">Le nouveau code sera demandé sur l'autre téléphone.</small></div>
