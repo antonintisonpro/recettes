@@ -36,6 +36,13 @@ async function sha(txt) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+let photosOk = false;
+async function tablePhotos(env) {
+  if (photosOk) return;
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, img TEXT NOT NULL, jour TEXT, ts INTEGER)").run();
+  photosOk = true;
+}
+
 async function getMeta(env, k) {
   const r = await env.DB.prepare("SELECT v FROM meta WHERE k=?").bind(k).first();
   return r ? r.v : null;
@@ -342,6 +349,16 @@ export default {
         return json(req, { ok: true });
       }
 
+      // Photos de plats générées par l'IA (Workers AI, offre gratuite) : lecture publique, en cache
+      const mPhoto = p.match(/^\/photo\/([a-z0-9-]{1,80})\.jpg$/);
+      if (mPhoto && (req.method === "GET" || req.method === "HEAD")) {
+        await tablePhotos(env);
+        const r = await env.DB.prepare("SELECT img FROM photos WHERE id=?").bind(mPhoto[1]).first();
+        if (!r) return new Response("", { status: 404, headers: cors(req) });
+        const bin = Uint8Array.from(atob(r.img), (c) => c.charCodeAt(0));
+        return new Response(bin, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "public, max-age=31536000, immutable", ...cors(req) } });
+      }
+
       const auth = await checkPin(req, env);
       if (auth === "setup") return json(req, { error: "setup" }, 428);
       if (auth !== "ok") return json(req, { error: "Code famille incorrect" }, 401);
@@ -385,6 +402,24 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
           messages: [{ role: "system", content: sys }, ...msgs], max_tokens: 600, temperature: 0.4, stream: true,
         });
         return new Response(flux, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", ...cors(req) } });
+      }
+
+      if (p === "/api/photo" && req.method === "POST") {
+        const b = await req.json();
+        const id = String(b.id || "");
+        if (!/^[a-z0-9-]{1,80}$/.test(id)) return json(req, { error: "id" }, 400);
+        await tablePhotos(env);
+        if (await env.DB.prepare("SELECT 1 FROM photos WHERE id=?").bind(id).first()) return json(req, { ok: true, deja: true });
+        // garde-fou : 50 images par jour maximum pour rester dans le gratuit
+        const jour = new Date().toISOString().slice(0, 10);
+        const c = await env.DB.prepare("SELECT COUNT(*) n FROM photos WHERE jour=?").bind(jour).first();
+        if (c && c.n >= 50) return json(req, { error: "quota du jour atteint" }, 429);
+        const titre = String(b.titre || "").slice(0, 120), ing = String(b.ingredients || "").slice(0, 200);
+        const prompt = `Professional food photography of the French home-cooked dish "${titre}", made with ${ing}. Served on a plate on a rustic wooden table, natural daylight, appetizing, realistic, close-up three-quarter view, shallow depth of field. No text, no people, no hands.`;
+        const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 6 });
+        if (!out || !out.image) return json(req, { error: "génération impossible" }, 502);
+        await env.DB.prepare("INSERT OR REPLACE INTO photos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, out.image, jour, Date.now()).run();
+        return json(req, { ok: true });
       }
 
       if (p === "/api/pin" && req.method === "POST") {

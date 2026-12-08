@@ -320,7 +320,7 @@ function photoPour(r) {
   if (r.pf) return Promise.resolve({
     url: "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(r.pf) + "?width=640",
     page: "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(r.pf.replace(/ /g, "_")), commons: true });
-  if (!r.ia && !r.importe) return Promise.resolve(null);
+  if (!r.ia && !r.importe) return photoIA(r);
   const cle = r.img || r.t;
   if (photos[cle] !== undefined) return Promise.resolve(photos[cle]);
   if (enCours[cle]) return enCours[cle];
@@ -332,6 +332,22 @@ function photoPour(r) {
     photos[cle] = res; LS.set("photos", photos); return res;
   }).catch(() => null);
   return enCours[cle];
+}
+// Pas de vraie photo vérifiée : photo du plat créée par l'IA (une seule fois, puis gardée par le relais)
+const iaEnCours = {};
+function photoIA(r) {
+  const url = API("/photo/" + r.id + ".jpg");
+  if (LS.get("photoIA", {})[r.id]) return Promise.resolve({ url });
+  if (iaEnCours[r.id]) return iaEnCours[r.id];
+  return (iaEnCours[r.id] = fetch(url, { method: "HEAD" }).then(async (x) => {
+    if (!x.ok) {
+      if (!pin || !navigator.onLine) return null;
+      const res = await fetch(API("/api/photo"), { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify({ id: r.id, titre: r.t, ingredients: resumeIng(r) }) });
+      if (!res.ok) return null;
+    }
+    const m = LS.get("photoIA", {}); m[r.id] = 1; LS.set("photoIA", m);
+    return { url, ia: true };
+  }).catch(() => null));
 }
 const io = new IntersectionObserver((ents) => {
   for (const e of ents) if (e.isIntersecting) { io.unobserve(e.target); poserPhoto(e.target); }
@@ -605,6 +621,7 @@ function rendreFiche() {
     if (!p || !urlOk(p.url) || !fiche || fiche.r !== r || !ph.isConnected) return ph.classList.add("sans-photo");
     appliquerImage(ph, p.url);
     if (p.commons && p.page && !r.ia && $("#f-credit")) $("#f-credit").innerHTML = `Photo : <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+    else if (/\/photo\//.test(p.url) && $("#f-credit") && !$("#f-credit").textContent) $("#f-credit").textContent = "Photo d'illustration créée par l'IA.";
   });
   const on = (id, f) => $$("#" + id).forEach((b) => (b.onclick = f));
   on("moins", () => { fiche.n = Math.max(1, fiche.n - 1); LS.set("personnes", fiche.n); rendreFiche(); });
