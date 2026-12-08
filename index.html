@@ -12,12 +12,15 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Recettes</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
   <h1 id="titre">Recettes</h1>
-  <span id="sync" class="sync" title="Synchronisation"></span>
+  <div class="top-d">
+    <button id="b-select" class="mini">Sélectionner</button>
+    <span id="sync" class="sync" title="Synchronisation"></span>
+  </div>
 </header>
 
 <main>
@@ -34,6 +37,33 @@
       <button data-v="poele">Poêle / cocotte</button>
       <button data-v="sans">Sans cuisson</button>
     </div>
+    <div class="chips" id="f-viande">
+      <button data-v="" class="on">Toutes viandes</button>
+      <button data-v="poulet">Poulet</button>
+      <button data-v="dinde">Dinde</button>
+      <button data-v="boeuf">Bœuf</button>
+      <button data-v="porc">Porc / charcuterie</button>
+      <button data-v="veau">Veau</button>
+      <button data-v="thon">Thon</button>
+      <button data-v="oeufs">Œufs</button>
+      <button data-v="vege">Végétarien</button>
+    </div>
+    <div class="chips" id="f-accomp">
+      <button data-v="" class="on">Tout accompagnement</button>
+      <button data-v="riz">Riz</button>
+      <button data-v="pates">Pâtes</button>
+      <button data-v="pdt">Pommes de terre</button>
+      <button data-v="semoule">Semoule / quinoa</button>
+      <button data-v="legumineuses">Lentilles / pois chiches</button>
+      <button data-v="legumes">Légumes</button>
+    </div>
+    <div class="chips" id="f-temps">
+      <button data-v="" class="on">Tout temps</button>
+      <button data-v="20">20 min max</button>
+      <button data-v="30">30 min max</button>
+      <button data-v="45">45 min max</button>
+      <button data-v="999">Plus long (mijoté)</button>
+    </div>
     <div class="chips" id="f-cat">
       <button data-v="" class="on">Salé et sucré</button>
       <button data-v="sale">Salé</button>
@@ -43,16 +73,51 @@
       <label>Trier
         <select id="tri">
           <option value="pert">Pertinence</option>
+          <option value="tps">Plus rapide</option>
           <option value="kcal">Moins de calories</option>
           <option value="prot">Plus de protéines</option>
           <option value="ratio">Meilleur ratio protéines / calories</option>
-          <option value="tps">Plus rapide</option>
+          <option value="gluc">Moins de glucides</option>
+          <option value="lip">Moins de lipides</option>
+          <option value="ancien">Pas faite depuis longtemps</option>
         </select>
       </label>
       <label class="check"><input type="checkbox" id="cache-faits"> Masquer les plats du mois</label>
     </div>
     <p id="nb" class="nb"></p>
     <div id="liste-recettes" class="grille"></div>
+  </section>
+
+  <!-- FAVORIS -->
+  <section id="v-favoris" class="vue">
+    <p class="aide">Touchez le cœur d'une recette pour l'ajouter ici. Les favoris sont partagés entre vous deux.</p>
+    <div id="liste-favoris" class="grille"></div>
+  </section>
+
+  <!-- FRIGO -->
+  <section id="v-frigo" class="vue">
+    <p class="aide">Écris ce que tu as dans le frigo et les placards : l'IA te propose une recette.</p>
+    <textarea id="frigo-txt" rows="4" placeholder="Ex. 2 blancs de poulet, une courgette, de la crème, du riz, un oignon…"></textarea>
+    <h3 class="sous">Cuisson</h3>
+    <div class="chips" id="frigo-mode">
+      <button data-v="mc">Monsieur Cuisine</button>
+      <button data-v="air" class="on">Air fryer</button>
+      <button data-v="four">Four</button>
+      <button data-v="poele">Poêle / cocotte</button>
+      <button data-v="sans">Sans cuisson</button>
+    </div>
+    <div class="chips" id="frigo-cat">
+      <button data-v="sale" class="on">Plat salé</button>
+      <button data-v="sucre">Dessert / goûter</button>
+    </div>
+    <div class="ligne-frigo">
+      <div class="portions"><button id="fr-moins" aria-label="Moins">−</button><strong id="fr-n">2</strong><button id="fr-plus" aria-label="Plus">+</button><span>personnes</span></div>
+    </div>
+    <input id="frigo-envies" class="champ" placeholder="Une envie ? (ex. léger, épicé, riche en protéines)" autocomplete="off">
+    <button id="frigo-go" class="principal large">Créer une recette</button>
+    <p id="frigo-etat" class="aide"></p>
+    <h3 class="sous" id="frigo-h-garde" hidden>Recettes de l'IA gardées</h3>
+    <div id="liste-ia" class="grille"></div>
   </section>
 
   <!-- SEMAINE -->
@@ -82,7 +147,7 @@
     </div>
   </section>
 
-  <!-- MOIS -->
+  <!-- SUIVI -->
   <section id="v-mois" class="vue">
     <div class="semaine-nav">
       <button id="mois-prec" aria-label="Mois précédent">‹</button>
@@ -101,14 +166,21 @@
   </section>
 </main>
 
+<div id="barre-select" class="barre-select" hidden>
+  <span id="sel-nb">0 recette</span>
+  <div class="portions petit"><button id="sel-moins" aria-label="Moins">−</button><strong id="sel-n">2</strong><button id="sel-plus" aria-label="Plus">+</button><span>pers.</span></div>
+  <button id="sel-go" class="principal">Aux courses</button>
+</div>
+
 <nav class="onglets">
   <button data-vue="recettes" class="on"><svg viewBox="0 0 24 24"><path d="M4 11h16M5 11a7 7 0 0 0 14 0M9 4c0 2 2 2 2 4M13 4c0 2 2 2 2 4"/></svg>Recettes</button>
+  <button data-vue="favoris"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>Favoris</button>
+  <button data-vue="frigo"><svg viewBox="0 0 24 24"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M6 10h12M9 6v2M9 13v3"/></svg>Frigo</button>
   <button data-vue="semaine"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Semaine</button>
   <button data-vue="courses"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.5 11h11L21 7H6.5"/><circle cx="9" cy="19" r="1.5"/><circle cx="17" cy="19" r="1.5"/></svg>Courses<span id="badge-courses" class="badge"></span></button>
-  <button data-vue="mois"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Ce mois</button>
+  <button data-vue="mois"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Suivi</button>
 </nav>
 
-<!-- Fiche recette -->
 <div id="fiche" class="fiche" hidden>
   <div class="fiche-int">
     <button class="fermer" id="fermer" aria-label="Fermer">×</button>
@@ -116,7 +188,6 @@
   </div>
 </div>
 
-<!-- Mise en route -->
 <div id="setup" class="fiche" hidden>
   <div class="fiche-int setup">
     <h2>Bienvenue</h2>
@@ -134,7 +205,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="config.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="config.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -9,6 +9,7 @@ const TABLES = {
   ideas: ["id", "week", "who", "recipe_id", "title", "note", "ts"],
   history: ["id", "recipe_id", "title", "kind", "persons", "who", "day", "ts"],
   imports: ["id", "data", "who", "ts"],
+  favs: ["id", "who", "ts"],
 };
 
 function cors(req) {
@@ -58,11 +59,12 @@ async function checkPin(req, env) {
 
 async function state(env) {
   const since = Date.now() - 1000 * 60 * 60 * 24 * 90;
-  const [items, ideas, history, imports] = await Promise.all([
+  const [items, ideas, history, imports, favs] = await Promise.all([
     env.DB.prepare("SELECT * FROM items ORDER BY ts").all(),
     env.DB.prepare("SELECT * FROM ideas WHERE ts > ? ORDER BY ts").bind(since).all(),
-    env.DB.prepare("SELECT * FROM history WHERE ts > ? ORDER BY ts DESC").bind(since).all(),
+    env.DB.prepare("SELECT * FROM history ORDER BY day DESC LIMIT 3000").all(),
     env.DB.prepare("SELECT * FROM imports ORDER BY ts DESC").all(),
+    env.DB.prepare("SELECT * FROM favs").all(),
   ]);
   return {
     rev: await rev(env),
@@ -70,6 +72,7 @@ async function state(env) {
     ideas: ideas.results,
     history: history.results,
     imports: imports.results.map((r) => ({ ...r, data: safeParse(r.data) })),
+    favs: favs.results,
   };
 }
 
@@ -150,6 +153,63 @@ function normalizeImport(src, url) {
   };
 }
 
+// ---------- Recette créée par l'IA à partir du frigo ----------
+const MODES_IA = { mc: "Monsieur Cuisine (robot cuiseur Lidl)", air: "air fryer", four: "four", poele: "poêle ou cocotte", sans: "sans cuisson" };
+
+function extraitJSON(t) {
+  if (t && typeof t === "object") return t;
+  const s = String(t || "");
+  const a = s.indexOf("{"), b = s.lastIndexOf("}");
+  if (a < 0 || b < 0) return null;
+  return safeParse(s.slice(a, b + 1));
+}
+
+async function recetteIA(env, body) {
+  const frigo = String(body.frigo || "").slice(0, 600);
+  const mode = MODES_IA[body.mode] ? body.mode : "poele";
+  const p = Math.min(12, Math.max(1, parseInt(body.personnes, 10) || 2));
+  const cat = body.cat === "sucre" ? "sucré (dessert ou goûter)" : "salé (plat)";
+  const envies = String(body.envies || "").slice(0, 200);
+  const sys = `Tu es un cuisinier français. Tu inventes UNE recette simple, réaliste et bonne, en français, avec surtout les ingrédients donnés (tu peux ajouter des basiques : sel, poivre, huile, épices, oignon, ail, beurre, farine, lait, œufs).
+Réponds UNIQUEMENT avec un objet JSON valide, sans texte autour, au format exact :
+{"t":"titre","cat":"sale ou sucre","tps":minutes,"tags":["mot"],"img":"nom du plat en anglais","ing":[["Nom ingrédient",quantité_nombre,"unité","rayon"]],"prep":["étape"],"etapes":["étape de cuisson"]}
+Unités autorisées : g, ml, pc, cs, cc, gousse, tranche, pincée. Rayons : f (fruits et légumes), v (viandes), c (crèmerie et œufs), e (épicerie), s (surgelés), b (boulangerie).
+Les quantités sont pour ${p} personne(s). Pas de poisson cuit.`;
+  const usr = `Ce que j'ai : ${frigo}
+Type : ${cat}. Appareil de cuisson : ${MODES_IA[mode]}.${mode === "mc" ? " Écris les étapes au format Monsieur Cuisine : « durée / température / sens inverse / vitesse »." : ""}${envies ? " Envies : " + envies + "." : ""}`;
+  const modeles = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"];
+  let r = null, derniere = null;
+  for (const m of modeles) {
+    try {
+      const out = await env.AI.run(m, {
+        messages: [{ role: "system", content: sys }, { role: "user", content: usr }],
+        max_tokens: 1400, temperature: 0.6,
+      });
+      r = extraitJSON(out && (out.response ?? out));
+      if (r && r.t && Array.isArray(r.ing) && r.ing.length) break;
+      r = null;
+    } catch (e) { derniere = e; }
+  }
+  if (!r) throw new Error("L'IA n'a pas réussi à créer la recette" + (derniere ? " (" + derniere.message + ")" : ""));
+  const unites = ["g", "ml", "pc", "cs", "cc", "gousse", "tranche", "pincée"];
+  const ing = r.ing.slice(0, 30).map((x) => {
+    const [nom, q, u, ry] = Array.isArray(x) ? x : [x.nom || x.name, x.q || x.quantite, x.u || x.unite, x.rayon];
+    return [String(nom || "").slice(0, 80), Number(q) || 1, unites.includes(u) ? u : "pc", "fvcesb".includes(ry) && ry ? ry : "e"];
+  }).filter((x) => x[0]);
+  return {
+    id: "ia-" + Date.now().toString(36),
+    t: String(r.t).slice(0, 120),
+    cat: r.cat === "sucre" ? "sucre" : body.cat === "sucre" ? "sucre" : "sale",
+    type: "ia", modes: [mode], p, tps: Number(r.tps) || null,
+    img: String(r.img || r.t).slice(0, 80),
+    tags: (Array.isArray(r.tags) ? r.tags : []).map(String).slice(0, 6).concat(["ia"]),
+    ing,
+    prep: (Array.isArray(r.prep) ? r.prep : []).map(String).slice(0, 12),
+    c: { [mode]: (Array.isArray(r.etapes) ? r.etapes : []).map(String).slice(0, 15) },
+    ia: true,
+  };
+}
+
 export default {
   async fetch(req, env) {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
@@ -199,6 +259,29 @@ export default {
           .run();
         await bump(env);
         return json(req, { ok: true, titre: rec.titre });
+      }
+
+      if (p === "/api/question" && req.method === "POST") {
+        const body = await req.json();
+        const rc = body.recette || {};
+        const sys = `Tu es un cuisinier français bienveillant qui aide pendant la préparation d'une recette. Réponds en français, de façon courte, concrète et pratique (2 à 6 phrases, ou une petite liste si utile). Si on te demande une substitution, propose-la avec les quantités. Pour un Monsieur Cuisine, donne les réglages au format « durée / température / vitesse ».
+Recette : ${String(rc.titre || "").slice(0, 120)} pour ${parseInt(rc.personnes, 10) || 2} personne(s), appareil : ${String(rc.appareil || "").slice(0, 40)}.
+Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").slice(0, 2000)}
+Étapes : ${(rc.etapes || []).slice(0, 30).map((e, i) => i + 1 + ". " + e).join(" ").slice(0, 3000)}`;
+        const msgs = (Array.isArray(body.messages) ? body.messages : []).slice(-8)
+          .filter((m) => m && (m.role === "user" || m.role === "assistant") && m.content)
+          .map((m) => ({ role: m.role, content: String(m.content).slice(0, 1000) }));
+        if (!msgs.length || msgs[msgs.length - 1].role !== "user") return json(req, { error: "Question vide" }, 400);
+        const flux = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+          messages: [{ role: "system", content: sys }, ...msgs], max_tokens: 600, temperature: 0.4, stream: true,
+        });
+        return new Response(flux, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache", ...cors(req) } });
+      }
+
+      if (p === "/api/frigo" && req.method === "POST") {
+        const body = await req.json();
+        const rec = await recetteIA(env, body);
+        return json(req, { ok: true, recette: rec });
       }
 
       return json(req, { error: "Introuvable" }, 404);

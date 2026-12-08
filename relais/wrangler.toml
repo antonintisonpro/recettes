@@ -6,3 +6,6 @@ compatibility_date = "2026-11-01"
 binding = "DB"
 database_name = "recettes-db"
 database_id = "d867e3c2-a388-4020-83c9-8f4a006ff40c"
+
+[ai]
+binding = "AI"

@@ -1,28 +1,40 @@
 {
 // ---------- Outils ----------
 const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+const norm = (s) => String(s || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[̀-ͯ]/g, "");
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2200); }
+function toast(msg) { const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 2400); }
+const fmt = (x, d = 0) => (x == null ? "–" : Number(x).toFixed(d).replace(".", ","));
 
 const MODES = { mc: "Monsieur Cuisine", air: "Air fryer", four: "Four", poele: "Poêle / cocotte", sans: "Sans cuisson" };
 const RAYONS = { f: "Fruits et légumes", v: "Viandes et charcuterie", c: "Crèmerie et œufs", b: "Boulangerie", e: "Épicerie", s: "Surgelés", x: "Divers" };
 const ORDRE_RAYONS = ["f", "v", "c", "b", "e", "s", "x"];
 const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const ICO = {
+  coeur: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>',
+  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+};
 
 // ---------- État ----------
 let RECETTES = [];
-let S = LS.get("etat", { rev: -1, items: [], ideas: [], history: [], imports: [] });
+let NUT = null;
+let S = LS.get("etat", { rev: -1, items: [], ideas: [], history: [], imports: [], favs: [] });
+S.favs = S.favs || [];
 let moi = LS.get("moi", null);
 let pin = LS.get("pin", null);
-const F = { q: "", mode: "", cat: "", tri: "pert", cache: false };
+const F = { q: "", mode: "", cat: "", viande: "", accomp: "", temps: "", tri: "pert", cache: false };
 let semaineOffset = 0, moisOffset = 0;
+let modeSelect = false;
+const choisies = new Set();
+let selN = LS.get("personnes", 2);
+const iaTemp = {};
 
 // ---------- Réseau ----------
 const API = (p) => (window.RELAIS || "").replace(/\/$/, "") + p;
@@ -37,14 +49,13 @@ async function api(p, body) {
   return j;
 }
 function setSync(c) { $("#sync").className = "sync " + c; }
-
 async function charger(force) {
   if (!pin) return;
   try {
     const { rev } = await api("/api/rev");
     if (force || rev !== S.rev) {
-      S = await api("/api/state");
-      LS.set("etat", S);
+      S = await api("/api/state"); S.favs = S.favs || [];
+      LS.set("etat", S); idxHisto = null;
       rendreTout();
     }
     setSync("ok");
@@ -55,9 +66,8 @@ async function charger(force) {
 }
 let file = Promise.resolve();
 function ops(liste) {
-  // applique en local tout de suite, puis envoie au relais
   for (const o of liste) appliquerLocal(o);
-  LS.set("etat", S);
+  LS.set("etat", S); idxHisto = null;
   rendreTout();
   file = file.then(() => api("/api/ops", { ops: liste }).then((r) => { S.rev = r.rev; LS.set("etat", S); setSync("ok"); }).catch(() => { setSync("err"); toast("Pas de connexion, réessaie dans un instant"); }));
 }
@@ -68,8 +78,59 @@ function appliquerLocal(o) {
   else if (o.action === "upsert") { const i = t.findIndex((r) => r.id === o.row.id); if (i >= 0) t[i] = { ...t[i], ...o.row }; else t.push(o.row); }
   else if (o.action === "clear_done") S.items = t.filter((r) => !r.done);
 }
-setInterval(() => { if (document.visibilityState === "visible") charger(); }, 4000);
+setInterval(() => { if (document.visibilityState === "visible" && !qEnCours) charger(); }, 4000);
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") charger(); });
+
+// ---------- Nutrition (même calcul que scripts/nutrition.py) ----------
+let regles = null;
+function cleAlim(nom) {
+  if (!NUT) return [null, 0];
+  regles = regles || NUT.regles.map(([m, k, pc]) => [new RegExp(m), k, pc]);
+  const n = norm(nom);
+  for (const [re, k, pc] of regles) if (re.test(n)) return [k, pc];
+  return [null, 0];
+}
+function nutrition(r) {
+  if (r.n) return r.n;
+  if (!NUT || !r.ing) return null;
+  const sp = {}; for (const [k, u, v] of NUT.special) sp[k + "|" + u] = v;
+  const tot = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const [nom, q, u] of r.ing) {
+    const [k, piece] = cleAlim(nom); if (!k) continue;
+    const g = u === "pc" ? q * piece : q * (sp[k + "|" + u] ?? NUT.unite[norm(u)] ?? 0);
+    const v = NUT.alim[k]; for (let i = 0; i < 8; i++) tot[i] += (v[i] * g) / 100;
+  }
+  const p = r.p || 1, x = tot.map((t) => t / p);
+  r.n = { kcal: Math.round(x[0]), prot: +x[1].toFixed(1), gluc: +x[2].toFixed(1), sucres: +x[3].toFixed(1), lip: +x[4].toFixed(1), ags: +x[5].toFixed(1), fib: +x[6].toFixed(1), sel: +x[7].toFixed(2) };
+  r.kcal = r.n.kcal; r.prot = Math.round(r.n.prot);
+  return r.n;
+}
+
+// ---------- Classement viande / accompagnement ----------
+const VIANDES = [
+  ["poulet", /poulet|volaille/], ["dinde", /dinde/], ["boeuf", /boeuf|steak/],
+  ["porc", /porc|lardon|jambon|saucisse|chorizo|travers|chair a saucisse/], ["veau", /veau/], ["thon", /thon/],
+];
+const ACCOMP = [
+  ["riz", /^riz/], ["pates", /pates|spaghetti|coquillettes|macaroni|lasagne|nouilles|gnocchi|penne/],
+  ["pdt", /pommes? de terre|grenaille|patate/], ["semoule", /semoule|quinoa/],
+  ["legumineuses", /lentilles|pois chiches|haricots rouges|haricots blancs/],
+];
+function profil(r) {
+  if (r._pf) return r._pf;
+  const noms = (r.ing || []).map((i) => norm(i[0]));
+  const txt = norm((r.bruts || []).join(" ") + " " + r.t);
+  const v = VIANDES.filter(([, re]) => noms.some((n) => re.test(n)) || (r.importe && re.test(txt))).map(([k]) => k);
+  if (r.cat === "sale" && noms.some((n) => /^oeufs?$/.test(n)) && (!v.length || noms.filter((n) => /^oeufs?$/.test(n)).length)) {
+    const oeufs = (r.ing || []).filter((i) => /^oeufs?$/.test(norm(i[0]))).reduce((s, i) => s + i[1], 0);
+    if (!v.length || oeufs >= 4) v.push("oeufs");
+  }
+  if (!v.length && r.cat === "sale") v.push("vege");
+  const a = ACCOMP.filter(([, re]) => noms.some((n) => re.test(n))).map(([k]) => k);
+  const legumes = noms.filter((n) => /courgette|poivron|brocoli|haricots verts|carotte|chou|aubergine|epinard|poireau|endive|potiron|champignon|tomate/.test(n)).length;
+  if (legumes >= 2 || r.type === "soupe") a.push("legumes");
+  return (r._pf = { v, a });
+}
 
 // ---------- Photos (Wikimedia Commons, libres de droits) ----------
 const photos = LS.get("photos", {});
@@ -99,55 +160,118 @@ function poserPhoto(el) {
 }
 
 // ---------- Recettes ----------
+function importees() {
+  return (S.imports || []).map((x) => x.data).filter(Boolean).map((d) => {
+    if (d.ing) return { ...d, garde: true };
+    return {
+      id: d.id, t: d.titre, cat: d.categorie || "sale", type: "importée", modes: ["source"], p: d.portions || 4,
+      tps: null, kcal: d.kcal_recette && d.portions ? Math.round(d.kcal_recette / d.portions) : null,
+      prot: d.proteines_recette && d.portions ? Math.round(d.proteines_recette / d.portions) : null,
+      tags: ["importée"], photo: d.photo, source: d.source, bruts: d.ingredients_bruts || [], etapes: d.etapes || [], importe: true,
+    };
+  });
+}
+let cacheToutes = null;
 function toutes() {
-  const imp = (S.imports || []).map((x) => x.data).filter(Boolean).map((d) => ({
-    id: d.id, t: d.titre, cat: d.categorie || "sale", type: "importée", modes: ["source"], p: d.portions || 4,
-    tps: null, kcal: d.kcal_recette && d.portions ? Math.round(d.kcal_recette / d.portions) : null,
-    prot: d.proteines_recette && d.portions ? Math.round(d.proteines_recette / d.portions) : null,
-    tags: ["importée"], photo: d.photo, source: d.source, bruts: d.ingredients_bruts || [], etapes: d.etapes || [], importe: true,
-  }));
-  return imp.concat(RECETTES);
+  if (cacheToutes) return cacheToutes;
+  cacheToutes = importees().concat(RECETTES);
+  cacheToutes.forEach(nutrition);
+  return cacheToutes;
 }
-function trouver(id) { return toutes().find((r) => r.id === id); }
+function trouver(id) { return iaTemp[id] || toutes().find((r) => r.id === id); }
 function texteRecherche(r) {
-  return norm([r.t, (r.tags || []).join(" "), (r.ing || []).map((i) => i[0]).join(" "), (r.bruts || []).join(" ")].join(" "));
+  return r._txt || (r._txt = norm([r.t, (r.tags || []).join(" "), (r.ing || []).map((i) => i[0]).join(" "), (r.bruts || []).join(" ")].join(" ")));
 }
-function faitsCeMois() {
-  const d = new Date(), pre = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  const m = {};
-  for (const h of S.history || []) if ((h.day || "").startsWith(pre)) m[h.recipe_id] = h.day;
-  return m;
+let idxHisto = null;
+function histo() {
+  if (idxHisto) return idxHisto;
+  idxHisto = {};
+  for (const h of S.history || []) {
+    const e = idxHisto[h.recipe_id] || (idxHisto[h.recipe_id] = { last: "", n: 0 });
+    e.n++; if ((h.day || "") > e.last) e.last = h.day;
+  }
+  return idxHisto;
 }
 function joursDepuis(day) { return Math.round((new Date(today()) - new Date(day)) / 86400000); }
+function dateLongue(day) { const [y, m, d] = day.split("-").map(Number); return `${d} ${MOIS[m - 1]}${y !== new Date().getFullYear() ? " " + y : ""}`; }
+function ilYa(day) { const j = joursDepuis(day); return j <= 0 ? "aujourd'hui" : j === 1 ? "hier" : `il y a ${j} jours`; }
+const estFav = (id) => (S.favs || []).some((f) => f.id === id);
+const faiteAujourdhui = (id) => (S.history || []).find((h) => h.recipe_id === id && h.day === today());
 
-function rendreRecettes() {
+function carteHTML(r) {
+  const h = histo()[r.id];
+  const n = r.n || {};
+  return `<div class="carte ${choisies.has(r.id) ? "choisie" : ""}" data-id="${esc(r.id)}" role="button" tabindex="0">
+    <div class="photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}
+      <span class="sel-coche">${choisies.has(r.id) ? "✓" : ""}</span>
+      ${h ? `<span class="badge-fait">Faite ${ilYa(h.last)}</span>` : ""}
+    </div>
+    <div class="c-act">
+      <button class="fav ${estFav(r.id) ? "on" : ""}" data-fav="${esc(r.id)}" aria-label="Favori">${ICO.coeur}</button>
+      <button class="fait ${faiteAujourdhui(r.id) ? "on" : ""}" data-fait="${esc(r.id)}" aria-label="Je l'ai faite aujourd'hui">${ICO.check}</button>
+    </div>
+    <div class="corps"><h3>${esc(r.t)}</h3>
+      <div class="meta">${n.kcal ? `<span><b>${n.kcal}</b> kcal</span>` : r.kcal ? `<span><b>${r.kcal}</b> kcal</span>` : ""}${n.prot ? `<span><b>${fmt(n.prot)} g</b> prot.</span>` : ""}${n.gluc != null ? `<span>${fmt(n.gluc)} g gluc.</span>` : ""}${r.tps ? `<span>${r.tps} min</span>` : ""}</div>
+      <div class="modes">${(r.modes || []).map((m) => `<span class="mode">${esc(MODES[m] || (m === "source" ? "Importée" : m))}</span>`).join("")}${r.ia ? `<span class="mode">IA</span>` : ""}</div>
+    </div></div>`;
+}
+function poserGrille(el, liste, vide) {
+  el.innerHTML = liste.length ? liste.map(carteHTML).join("") : vide ? `<p class="vide">${vide}</p>` : "";
+  el.querySelectorAll(".photo").forEach((p) => io.observe(p));
+}
+
+function filtrer() {
   const mots = norm(F.q).split(/\s+/).filter(Boolean);
-  const faits = faitsCeMois();
+  const mois = today().slice(0, 7);
+  const H = histo();
   let l = toutes().filter((r) => {
     if (F.cat && r.cat !== F.cat) return false;
     if (F.mode && !(r.modes || []).includes(F.mode)) return false;
-    if (F.cache && faits[r.id]) return false;
-    if (mots.length) { const t = texteRecherche(r); return mots.every((m) => t.includes(m.replace(/s$/, ""))); }
+    if (F.viande && !profil(r).v.includes(F.viande)) return false;
+    if (F.accomp && !profil(r).a.includes(F.accomp)) return false;
+    if (F.temps) { const t = r.tps || 0; if (F.temps === "999" ? t <= 45 : !t || t > +F.temps) return false; }
+    if (F.cache && H[r.id] && H[r.id].last.startsWith(mois)) return false;
+    if (mots.length) { const t = texteRecherche(r); return mots.every((m) => t.includes(m.length > 3 ? m.replace(/s$/, "") : m)); }
     return true;
   });
   const v = (x, d) => (x == null ? d : x);
-  if (F.tri === "kcal") l.sort((a, b) => v(a.kcal, 1e9) - v(b.kcal, 1e9));
-  if (F.tri === "prot") l.sort((a, b) => v(b.prot, -1) - v(a.prot, -1));
-  if (F.tri === "ratio") l.sort((a, b) => (v(b.prot, 0) / v(b.kcal, 1e9)) - (v(a.prot, 0) / v(a.kcal, 1e9)));
-  if (F.tri === "tps") l.sort((a, b) => v(a.tps, 1e9) - v(b.tps, 1e9));
+  const n = (r) => r.n || {};
+  const tri = {
+    tps: (a, b) => v(a.tps, 1e9) - v(b.tps, 1e9),
+    kcal: (a, b) => v(n(a).kcal, 1e9) - v(n(b).kcal, 1e9),
+    prot: (a, b) => v(n(b).prot, -1) - v(n(a).prot, -1),
+    ratio: (a, b) => v(n(b).prot, 0) / v(n(b).kcal, 1e9) - v(n(a).prot, 0) / v(n(a).kcal, 1e9),
+    gluc: (a, b) => v(n(a).gluc, 1e9) - v(n(b).gluc, 1e9),
+    lip: (a, b) => v(n(a).lip, 1e9) - v(n(b).lip, 1e9),
+    ancien: (a, b) => (H[a.id] ? H[a.id].last : "0").localeCompare(H[b.id] ? H[b.id].last : "0"),
+  }[F.tri];
+  if (tri) l = l.slice().sort(tri);
+  return l;
+}
+function rendreRecettes() {
+  const l = filtrer();
   $("#nb").textContent = l.length + (l.length > 1 ? " recettes" : " recette");
-  const el = $("#liste-recettes");
-  if (!l.length) { el.innerHTML = `<p class="vide">Aucune recette ne correspond. Essaie moins de mots ou un autre mode de cuisson.</p>`; return; }
-  el.innerHTML = l.map((r) => {
-    const fait = faits[r.id];
-    return `<button class="carte" data-id="${esc(r.id)}">
-      <div class="photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}${fait ? `<span class="badge-fait">Fait il y a ${joursDepuis(fait)} j</span>` : ""}</div>
-      <div class="corps"><h3>${esc(r.t)}</h3>
-        <div class="meta">${r.kcal ? `<span><b>${r.kcal}</b> kcal</span>` : ""}${r.prot ? `<span><b>${r.prot} g</b> prot.</span>` : ""}${r.tps ? `<span>${r.tps} min</span>` : ""}<span>${r.cat === "sucre" ? "Sucré" : "Salé"}</span></div>
-        <div class="modes">${(r.modes || []).map((m) => `<span class="mode">${esc(MODES[m] || (m === "source" ? "Importée" : m))}</span>`).join("")}</div>
-      </div></button>`;
-  }).join("");
-  el.querySelectorAll(".photo").forEach((p) => io.observe(p));
+  poserGrille($("#liste-recettes"), l, "Aucune recette ne correspond. Enlève un filtre ou essaie d'autres mots.");
+}
+function rendreFavoris() {
+  const ids = new Set((S.favs || []).map((f) => f.id));
+  poserGrille($("#liste-favoris"), toutes().filter((r) => ids.has(r.id)), "Pas encore de favori. Touche le cœur sur une recette.");
+}
+function rendreIA() {
+  const l = toutes().filter((r) => r.ia);
+  $("#frigo-h-garde").hidden = !l.length;
+  poserGrille($("#liste-ia"), l, "");
+}
+
+// ---------- Actions recette ----------
+function basculerFav(id) {
+  if (estFav(id)) ops([{ table: "favs", action: "delete", id }]);
+  else { ops([{ table: "favs", action: "upsert", row: { id, who: moi, ts: Date.now() } }]); toast("Ajoutée aux favoris"); }
+}
+function basculerFait(r, n) {
+  const h = faiteAujourdhui(r.id);
+  if (h) { ops([{ table: "history", action: "delete", id: h.id }]); toast("Retirée du suivi d'aujourd'hui"); }
+  else { ops([{ table: "history", action: "upsert", row: { id: uid(), recipe_id: r.id, title: r.t, kind: r.cat, persons: n || LS.get("personnes", 2), who: moi, day: today(), ts: Date.now() } }]); toast("Notée comme faite aujourd'hui"); }
 }
 
 // ---------- Fiche recette ----------
@@ -172,86 +296,160 @@ function ingredientsPour(r, n) {
   const k = n / r.p;
   return r.ing.map(([nom, q, u, rayon]) => ({ nom, qte: arrondir(q * k, u), u, rayon }));
 }
+function tableNut(r, n) {
+  const x = nutrition(r);
+  if (!x) return r.kcal ? `<p class="note">Environ ${r.kcal} kcal par personne (donnée du site d'origine).</p>` : `<p class="note">Pas de valeurs disponibles pour cette recette.</p>`;
+  const L = [["Énergie", x.kcal, "kcal", 0], ["Protéines", x.prot, "g", 1], ["Glucides", x.gluc, "g", 1], ["dont sucres", x.sucres, "g", 1, 1], ["Lipides", x.lip, "g", 1], ["dont acides gras saturés", x.ags, "g", 1, 1], ["Fibres", x.fib, "g", 1], ["Sel", x.sel, "g", 2]];
+  return `<table class="nut"><thead><tr><th></th><th>par personne</th><th>pour ${n} pers.</th></tr></thead><tbody>
+    ${L.map(([lab, v, u, d, sub]) => `<tr class="${sub ? "sub" : ""}"><td>${lab}</td><td>${fmt(v, d)} ${u}</td><td>${fmt(v * n, d)} ${u}</td></tr>`).join("")}
+  </tbody></table><p class="note">Estimation calculée à partir des ingrédients (valeurs moyennes de référence). Si la recette n'indique pas d'accompagnement, il n'est pas compté.</p>`;
+}
 function ouvrirFiche(id) {
   const r = trouver(id); if (!r) return;
-  fiche = { r, n: LS.get("personnes", 2), mode: (r.modes || [])[0] };
+  fiche = { r, n: LS.get("personnes", 2), mode: (r.modes || [])[0], qa: [] };
   rendreFiche();
   $("#fiche").hidden = false;
+  $("#fiche .fiche-int").scrollTop = 0;
   document.body.style.overflow = "hidden";
 }
 function fermerFiche() { $("#fiche").hidden = true; document.body.style.overflow = ""; fiche = null; }
+function qaHTML() {
+  return fiche.qa.map((m) => `<div class="qa-${m.role}">${esc(m.content)}${m.role === "assistant" && m.enCours ? '<span class="curseur"></span>' : ""}</div>`).join("");
+}
 function rendreFiche() {
+  if (!fiche) return;
   const { r, n, mode } = fiche;
   const ings = ingredientsPour(r, n);
   const etapes = r.importe ? r.etapes : [...(r.prep || []), ...((r.c && r.c[mode]) || [])];
-  const k = r.p ? n : 1;
+  const h = histo()[r.id];
+  const fav = estFav(r.id), fait = faiteAujourdhui(r.id);
+  const nonGardee = r.ia && !r.garde;
+  const scroll = $("#fiche .fiche-int").scrollTop;
   $("#fiche-contenu").innerHTML = `
     <div class="photo" id="f-photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}</div>
     <div class="contenu">
       <h2>${esc(r.t)}</h2>
-      <p class="credit" id="f-credit"></p>
-      <div class="macro">
-        ${r.kcal ? `<div><b>${r.kcal}</b> kcal / pers.</div>` : ""}
-        ${r.prot ? `<div><b>${r.prot} g</b> protéines / pers.</div>` : ""}
-        ${r.tps ? `<div><b>${r.tps}</b> min</div>` : ""}
-        ${r.kcal ? `<div>Total : <b>${r.kcal * k}</b> kcal</div>` : ""}
+      <p class="credit" id="f-credit">${r.ia ? "Recette créée par l'IA à partir de ton frigo." : ""}</p>
+      ${nonGardee ? "" : `<p class="derniere ${h ? "" : "jamais"}">${h ? `Dernière fois : le ${dateLongue(h.last)} (${ilYa(h.last)}) · faite ${h.n} fois` : "Jamais faite pour l'instant"}</p>`}
+      <div class="boutons deux" style="margin-top:12px">
+        ${nonGardee ? `<button class="principal" id="b-garder">Garder dans nos recettes</button>` : `<button class="secondaire" id="b-fav">${fav ? "♥ Dans les favoris" : "♡ Ajouter aux favoris"}</button>`}
+        ${nonGardee ? `<button class="secondaire" id="b-autre">Une autre idée</button>` : `<button class="${fait ? "principal" : "secondaire"}" id="b-fait">${fait ? "✓ Faite aujourd'hui" : "Je l'ai faite aujourd'hui"}</button>`}
       </div>
-      ${r.importe ? "" : `<p class="note">Valeurs nutritionnelles estimées par portion.</p>`}
       <div class="bloc"><h3>Combien de personnes vont manger ?</h3>
-        <div class="portions"><button id="moins" aria-label="Moins">−</button><strong>${n}</strong><button id="plus" aria-label="Plus">+</button><span>${n > 1 ? "personnes" : "personne"}</span></div>
+        <div class="portions"><button id="moins" aria-label="Moins">−</button><strong>${n}</strong><button id="plus" aria-label="Plus">+</button><span>${n > 1 ? "personnes" : "personne"}</span>${r.tps ? `<span style="margin-left:auto;color:var(--doux)">${r.tps} min</span>` : ""}</div>
       </div>
       ${(r.modes || []).length > 1 && !r.importe ? `<div class="bloc"><h3>Je le cuisine…</h3><div class="tabs-mode">${r.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${esc(MODES[m])}</button>`).join("")}</div></div>` : ""}
       <div class="bloc"><h3>Ingrédients</h3><ul class="ing">${ings.map((i) => `<li><span>${esc(i.nom)}</span><span>${i.brut ? "" : esc(fmtQte(i.qte, i.u))}</span></li>`).join("")}</ul></div>
-      <div class="bloc"><h3>Préparation${mode && !r.importe ? " — " + esc(MODES[mode]) : ""}</h3><ol class="etapes">${etapes.map((e) => `<li>${esc(e)}</li>`).join("")}</ol></div>
+      <div class="bloc"><h3>Préparation${mode && !r.importe ? " — " + esc(MODES[mode] || mode) : ""}</h3><ol class="etapes">${etapes.map((e) => `<li>${esc(e)}</li>`).join("")}</ol></div>
+      <div class="bloc qa"><h3>Une question sur la recette ?</h3>
+        <div id="qa-fil">${qaHTML()}</div>
+        <form id="qa-form" class="ajout"><input id="qa-txt" placeholder="Ex. je peux remplacer la crème ? c'est cuit quand ?" autocomplete="off"><button>Demander</button></form>
+      </div>
+      <div class="bloc"><h3>Valeurs nutritionnelles</h3>${tableNut(r, n)}</div>
       ${r.source && /^https:\/\//.test(r.source) ? `<p class="credit">Source : <a href="${esc(r.source)}" target="_blank" rel="noopener">voir la recette d'origine</a></p>` : ""}
       <div class="boutons">
         <button class="principal" id="b-courses">Ajouter à la liste de courses</button>
         <button class="secondaire" id="b-semaine">Proposer pour la semaine</button>
-        <button class="secondaire" id="b-fait">On l'a cuisiné aujourd'hui</button>
       </div>
     </div>`;
+  $("#fiche .fiche-int").scrollTop = scroll;
   const ph = $("#f-photo");
   photoPour(r).then((p) => {
-    if (!p || !/^https:\/\//.test(p.url) || !fiche) return;
+    if (!p || !/^https:\/\//.test(p.url) || !fiche || fiche.r !== r) return;
     ph.style.backgroundImage = `url("${p.url.replace(/"/g, "%22")}")`; ph.classList.add("chargee");
-    if (p.commons && p.page) $("#f-credit").innerHTML = `Photo d'illustration : <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+    if (p.commons && p.page && !r.ia) $("#f-credit").innerHTML = `Photo d'illustration : <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
   });
   $("#moins").onclick = () => { fiche.n = Math.max(1, fiche.n - 1); LS.set("personnes", fiche.n); rendreFiche(); };
   $("#plus").onclick = () => { fiche.n = Math.min(20, fiche.n + 1); LS.set("personnes", fiche.n); rendreFiche(); };
-  document.querySelectorAll(".tabs-mode button").forEach((b) => (b.onclick = () => { fiche.mode = b.dataset.m; rendreFiche(); }));
-  $("#b-courses").onclick = () => ajouterCourses(r, n);
-  $("#b-semaine").onclick = () => { ops([{ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: r.id, title: r.t, note: `${n} pers.`, ts: Date.now() } }]); toast("Ajouté aux idées de la semaine"); };
-  $("#b-fait").onclick = () => { ops([{ table: "history", action: "upsert", row: { id: uid(), recipe_id: r.id, title: r.t, kind: r.cat, persons: n, who: moi, day: today(), ts: Date.now() } }]); toast("Noté dans les plats du mois"); };
+  $$(".tabs-mode button").forEach((b) => (b.onclick = () => { fiche.mode = b.dataset.m; rendreFiche(); }));
+  $("#b-courses").onclick = () => ajouterCourses([r], n);
+  $("#b-semaine").onclick = () => { ops([{ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: nonGardee ? "" : r.id, title: r.t, note: `${n} pers.`, ts: Date.now() } }]); toast("Ajoutée aux idées de la semaine"); };
+  if ($("#b-fav")) $("#b-fav").onclick = () => { basculerFav(r.id); rendreFiche(); };
+  if ($("#b-fait")) $("#b-fait").onclick = () => { basculerFait(r, n); rendreFiche(); };
+  if ($("#b-garder")) $("#b-garder").onclick = () => {
+    const data = { ...r }; delete data._pf; delete data._txt; delete data.n;
+    ops([{ table: "imports", action: "upsert", row: { id: r.id, data, who: moi, ts: Date.now() } }]);
+    delete iaTemp[r.id]; cacheToutes = null; toast("Recette gardée");
+    const g = trouver(r.id); if (g) { fiche.r = g; rendreFiche(); }
+  };
+  if ($("#b-autre")) $("#b-autre").onclick = () => { fermerFiche(); genererIA(); };
+  $("#qa-form").onsubmit = (e) => { e.preventDefault(); poserQuestion($("#qa-txt").value.trim()); };
+}
+
+// ---------- Question à l'IA (réponse en direct) ----------
+let qEnCours = false;
+async function poserQuestion(q) {
+  if (!q || qEnCours || !fiche) return;
+  const { r, n, mode } = fiche;
+  const recette = {
+    titre: r.t, personnes: n, appareil: MODES[mode] || mode || "",
+    ingredients: ingredientsPour(r, n).map((i) => (i.brut ? i.nom : `${i.nom} : ${fmtQte(i.qte, i.u)}`)),
+    etapes: r.importe ? r.etapes : [...(r.prep || []), ...((r.c && r.c[mode]) || [])],
+  };
+  fiche.qa.push({ role: "user", content: q });
+  const rep = { role: "assistant", content: "", enCours: true };
+  fiche.qa.push(rep);
+  qEnCours = true;
+  const fil = () => { const f = $("#qa-fil"); if (f) { f.innerHTML = qaHTML(); } };
+  fil(); $("#qa-txt").value = "";
+  try {
+    const res = await fetch(API("/api/question"), {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin || "" },
+      body: JSON.stringify({ recette, messages: fiche.qa.filter((m) => m !== rep).slice(-8).map(({ role, content }) => ({ role, content })) }),
+    });
+    if (!res.ok || !res.body) throw new Error("relais");
+    const lecteur = res.body.getReader(), dec = new TextDecoder();
+    let tampon = "";
+    for (;;) {
+      const { value, done } = await lecteur.read();
+      if (done) break;
+      tampon += dec.decode(value, { stream: true });
+      const lignes = tampon.split("\n"); tampon = lignes.pop();
+      for (const l of lignes) {
+        const d = l.replace(/^data:\s*/, "").trim();
+        if (!d || d === "[DONE]" || !l.startsWith("data:")) continue;
+        try { const j = JSON.parse(d); const t = j.response ?? (j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content) ?? ""; if (t) { rep.content += t; fil(); } } catch {}
+      }
+    }
+    if (!rep.content) rep.content = "Je n'ai pas de réponse, réessaie.";
+  } catch { rep.content = "Impossible de joindre l'IA pour l'instant. Réessaie dans un moment."; }
+  rep.enCours = false; qEnCours = false; fil();
 }
 
 // ---------- Liste de courses ----------
 function parseQte(s) { const m = String(s || "").match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/); return m ? { q: parseFloat(m[1].replace(",", ".")), u: m[2] } : null; }
-function ajouterCourses(r, n) {
-  const ings = ingredientsPour(r, n);
+function ajouterCourses(recettes, n) {
   const liste = [];
-  for (const i of ings) {
-    const nom = i.nom;
-    const exist = S.items.find((x) => !x.done && norm(x.name) === norm(nom));
-    const entier = i.u && !["g", "ml", "cs", "cc"].includes(i.u);
-    let qty = i.brut ? "" : fmtQte(entier || !i.u ? Math.ceil(i.qte) : i.qte, i.u);
-    if (exist && !i.brut) {
-      const a = parseQte(exist.qty), b = parseQte(qty);
-      if (a && b && a.u === b.u) qty = fmtQte(arrondir(a.q + b.q, i.u), i.u);
-      else if (exist.qty) qty = exist.qty + " + " + qty;
-      liste.push({ table: "items", action: "upsert", row: { ...exist, qty, recipe: [exist.recipe, r.t].filter(Boolean).join(", ").slice(0, 200), ts: exist.ts } });
-    } else {
-      liste.push({ table: "items", action: "upsert", row: { id: uid(), name: nom, qty, rayon: i.rayon || "x", done: 0, recipe: r.t, who: moi, ts: Date.now() } });
+  const items = S.items.map((x) => ({ ...x }));
+  let nb = 0;
+  for (const r of recettes) {
+    for (const i of ingredientsPour(r, n)) {
+      const entier = i.u && !["g", "ml", "cs", "cc"].includes(i.u);
+      const qty = i.brut ? "" : fmtQte(entier || !i.u ? Math.ceil(i.qte) : i.qte, i.u);
+      const exist = items.find((x) => !x.done && norm(x.name) === norm(i.nom));
+      if (exist && !i.brut) {
+        const a = parseQte(exist.qty), b = parseQte(qty);
+        exist.qty = a && b && a.u === b.u ? fmtQte(arrondir(a.q + b.q, i.u), i.u) : [exist.qty, qty].filter(Boolean).join(" + ");
+        exist.recipe = [exist.recipe, r.t].filter(Boolean).join(", ").slice(0, 200);
+      } else {
+        items.push({ id: uid(), name: i.nom, qty, rayon: i.rayon || "x", done: 0, recipe: r.t, who: moi, ts: Date.now(), _new: 1 });
+      }
+      nb++;
     }
   }
+  for (const x of items) {
+    const avant = S.items.find((y) => y.id === x.id);
+    if (x._new || !avant || avant.qty !== x.qty || avant.recipe !== x.recipe) { const row = { ...x }; delete row._new; liste.push({ table: "items", action: "upsert", row }); }
+  }
   ops(liste);
-  toast(`${liste.length} ingrédients ajoutés à la liste`);
+  toast(`${nb} ingrédients ajoutés (${recettes.length} recette${recettes.length > 1 ? "s" : ""})`);
 }
 function rendreCourses() {
   const items = S.items || [];
   const reste = items.filter((x) => !x.done).length;
   $("#badge-courses").textContent = reste || "";
   const el = $("#courses");
-  if (!items.length) { el.innerHTML = `<p class="vide">La liste est vide. Ouvre une recette et appuie sur « Ajouter à la liste de courses ».</p>`; return; }
+  if (!items.length) { el.innerHTML = `<p class="vide">La liste est vide. Ouvre une recette, ou sélectionnes-en plusieurs, puis ajoute-les aux courses.</p>`; return; }
   el.innerHTML = ORDRE_RAYONS.map((ry) => {
     const l = items.filter((x) => (x.rayon || "x") === ry).sort((a, b) => a.done - b.done || norm(a.name).localeCompare(norm(b.name)));
     if (!l.length) return "";
@@ -265,13 +463,66 @@ function rendreCourses() {
   }).join("");
 }
 const MOTS_RAYON = [
-  [/pomme|poire|banane|citron|orange|tomate|salade|carotte|oignon|ail|courgette|poivron|champignon|poireau|pomme de terre|patate|avocat|fruit|légume|legume|herbe|persil|basilic|coriandre|échalote|echalote|chou|brocoli|épinard|epinard|concombre|fraise/, "f"],
-  [/poulet|boeuf|bœuf|porc|veau|dinde|jambon|lardon|saucisse|steak|viande|chorizo|bacon/, "v"],
-  [/lait|beurre|crème|creme|yaourt|fromage|oeuf|œuf|emmental|mozzarella|parmesan|skyr/, "c"],
+  [/pomme|poire|banane|citron|orange|tomate|salade|carotte|oignon|ail|courgette|poivron|champignon|poireau|patate|avocat|fruit|legume|herbe|persil|basilic|coriandre|echalote|chou|brocoli|epinard|concombre|fraise|aubergine/, "f"],
+  [/poulet|boeuf|porc|veau|dinde|jambon|lardon|saucisse|steak|viande|chorizo|bacon/, "v"],
+  [/lait|beurre|creme|yaourt|fromage|oeuf|emmental|mozzarella|parmesan|skyr/, "c"],
   [/pain|baguette|brioche|tortilla/, "b"],
   [/surgel|glace/, "s"],
 ];
 function rayonDe(t) { const n = norm(t); for (const [re, r] of MOTS_RAYON) if (re.test(n)) return r; return "e"; }
+
+// ---------- Sélection multiple ----------
+function majSelection() {
+  document.body.classList.toggle("mode-select", modeSelect);
+  $("#b-select").classList.toggle("on", modeSelect);
+  $("#b-select").textContent = modeSelect ? "Terminer" : "Sélectionner";
+  $("#barre-select").hidden = !modeSelect;
+  $("#sel-nb").textContent = `${choisies.size} recette${choisies.size > 1 ? "s" : ""}`;
+  $("#sel-n").textContent = selN;
+}
+$("#b-select").onclick = () => { modeSelect = !modeSelect; if (!modeSelect) choisies.clear(); majSelection(); rendreGrilles(); };
+$("#sel-moins").onclick = () => { selN = Math.max(1, selN - 1); majSelection(); };
+$("#sel-plus").onclick = () => { selN = Math.min(20, selN + 1); majSelection(); };
+$("#sel-go").onclick = () => {
+  if (!choisies.size) return toast("Touche des recettes pour les sélectionner");
+  ajouterCourses([...choisies].map(trouver).filter(Boolean), selN);
+  choisies.clear(); modeSelect = false; majSelection(); rendreGrilles();
+};
+function clicGrille(e) {
+  const f = e.target.closest("[data-fav]"); if (f) { e.stopPropagation(); return basculerFav(f.dataset.fav); }
+  const d = e.target.closest("[data-fait]"); if (d) { e.stopPropagation(); const r = trouver(d.dataset.fait); return r && basculerFait(r); }
+  const c = e.target.closest(".carte"); if (!c) return;
+  if (modeSelect) {
+    const id = c.dataset.id; choisies.has(id) ? choisies.delete(id) : choisies.add(id);
+    c.classList.toggle("choisie", choisies.has(id)); c.querySelector(".sel-coche").textContent = choisies.has(id) ? "✓" : "";
+    majSelection();
+  } else ouvrirFiche(c.dataset.id);
+}
+["#liste-recettes", "#liste-favoris", "#liste-ia"].forEach((s) => ($(s).onclick = clicGrille));
+
+// ---------- Frigo (IA) ----------
+let frN = LS.get("personnes", 2), frMode = "air", frCat = "sale";
+$("#fr-n").textContent = frN;
+$("#fr-moins").onclick = () => { frN = Math.max(1, frN - 1); $("#fr-n").textContent = frN; };
+$("#fr-plus").onclick = () => { frN = Math.min(12, frN + 1); $("#fr-n").textContent = frN; };
+function chipsSimples(sel, cb) { $$(sel + " button").forEach((b) => (b.onclick = () => { $$(sel + " button").forEach((x) => x.classList.toggle("on", x === b)); cb(b.dataset.v); })); }
+chipsSimples("#frigo-mode", (v) => (frMode = v));
+chipsSimples("#frigo-cat", (v) => (frCat = v));
+async function genererIA() {
+  const frigo = $("#frigo-txt").value.trim();
+  if (frigo.length < 3) { vue("frigo"); return toast("Écris d'abord ce que tu as"); }
+  const b = $("#frigo-go"); b.disabled = true;
+  $("#frigo-etat").innerHTML = `<span class="chargement"></span>L'IA cuisine une idée… (10 à 30 secondes)`;
+  try {
+    const { recette } = await api("/api/frigo", { frigo, mode: frMode, cat: frCat, personnes: frN, envies: $("#frigo-envies").value.trim() });
+    iaTemp[recette.id] = recette; nutrition(recette);
+    $("#frigo-etat").textContent = "";
+    ouvrirFiche(recette.id);
+  } catch (e) {
+    $("#frigo-etat").textContent = "Ça n'a pas marché : " + e.message + ". Réessaie dans un instant.";
+  } finally { b.disabled = false; }
+}
+$("#frigo-go").onclick = genererIA;
 
 // ---------- Semaine ----------
 function lundi(offset) { const d = new Date(); const j = (d.getDay() + 6) % 7; d.setHours(12, 0, 0, 0); d.setDate(d.getDate() - j + offset * 7); return d; }
@@ -289,7 +540,7 @@ function rendreSemaine() {
     <button class="suppr" data-del-idee="${esc(x.id)}" aria-label="Supprimer">×</button></div>`).join("")}</div>`).join("");
 }
 
-// ---------- Mois ----------
+// ---------- Suivi du mois ----------
 function rendreMois() {
   const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + moisOffset);
   const pre = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -298,33 +549,35 @@ function rendreMois() {
   const sale = l.filter((h) => h.kind !== "sucre"), sucre = l.filter((h) => h.kind === "sucre");
   const diff = new Set(l.map((h) => h.recipe_id)).size;
   $("#compteurs").innerHTML = `<div><strong>${sale.length}</strong><span>plats salés</span></div><div><strong>${sucre.length}</strong><span>desserts</span></div><div><strong>${diff}</strong><span>recettes différentes</span></div>`;
-  const ligne = (h) => `<div class="hist"><span class="titre">${esc(h.title)} <span class="qui">· ${esc(h.who || "")}${h.persons ? `, ${h.persons} pers.` : ""}</span></span><span class="date">${esc((h.day || "").slice(8, 10))}/${esc((h.day || "").slice(5, 7))}</span><button class="suppr" data-del-hist="${esc(h.id)}" aria-label="Supprimer">×</button></div>`;
-  $("#mois-sale").innerHTML = sale.length ? sale.map(ligne).join("") : `<p class="vide">Rien de noté pour l'instant.</p>`;
+  const ligne = (h) => `<div class="hist"><span class="titre" data-r="${esc(h.recipe_id)}">${esc(h.title)} <span class="qui">· ${esc(h.who || "")}${h.persons ? `, ${h.persons} pers.` : ""}</span></span><span class="date">${esc((h.day || "").slice(8, 10))}/${esc((h.day || "").slice(5, 7))}</span><button class="suppr" data-del-hist="${esc(h.id)}" aria-label="Supprimer">×</button></div>`;
+  $("#mois-sale").innerHTML = sale.length ? sale.map(ligne).join("") : `<p class="vide">Rien de noté. Coche ✓ sur une recette quand tu l'as faite.</p>`;
   $("#mois-sucre").innerHTML = sucre.length ? sucre.map(ligne).join("") : `<p class="vide">Rien de noté pour l'instant.</p>`;
-  $("#import-info").innerHTML = `<p>Sur une recette Marmiton (ou tout autre site de recettes) dans Safari : bouton Partager, puis le raccourci « Ajouter à Recettes ». La recette apparaît ici, avec sa photo et ses ingrédients.</p><p>Adresse du relais à mettre dans le raccourci :<br><code>${esc(API("/api/import"))}</code></p>`;
+  $("#import-info").innerHTML = `<p>Sur une recette Marmiton (ou tout autre site de recettes) dans Safari : bouton Partager, puis le raccourci « Ajouter à Recettes ». La recette apparaît dans l'appli avec sa photo et ses ingrédients.</p><p>Adresse du relais à mettre dans le raccourci :<br><code>${esc(API("/api/import"))}</code></p>`;
 }
 
 // ---------- Rendu global & navigation ----------
-function rendreTout() { rendreRecettes(); rendreCourses(); rendreSemaine(); rendreMois(); }
+function rendreGrilles() { rendreRecettes(); rendreFavoris(); rendreIA(); }
+function rendreTout() { cacheToutes = null; rendreGrilles(); rendreCourses(); rendreSemaine(); rendreMois(); if (fiche && !qEnCours) rendreFiche(); }
+const TITRES = { recettes: "Recettes", favoris: "Favoris", frigo: "Mon frigo", semaine: "Idées de la semaine", courses: "Liste de courses", mois: "Suivi des plats" };
 function vue(n) {
-  document.querySelectorAll(".vue").forEach((v) => v.classList.toggle("active", v.id === "v-" + n));
-  document.querySelectorAll(".onglets button").forEach((b) => b.classList.toggle("on", b.dataset.vue === n));
-  $("#titre").textContent = { recettes: "Recettes", semaine: "Idées de la semaine", courses: "Liste de courses", mois: "Plats du mois" }[n];
+  $$(".vue").forEach((v) => v.classList.toggle("active", v.id === "v-" + n));
+  $$(".onglets button").forEach((b) => b.classList.toggle("on", b.dataset.vue === n));
+  $("#titre").textContent = TITRES[n];
+  $("#b-select").style.visibility = ["recettes", "favoris", "frigo"].includes(n) ? "visible" : "hidden";
   window.scrollTo(0, 0);
 }
-document.querySelectorAll(".onglets button").forEach((b) => (b.onclick = () => vue(b.dataset.vue)));
+$$(".onglets button").forEach((b) => (b.onclick = () => vue(b.dataset.vue)));
 
 function chips(sel, cle) {
-  document.querySelectorAll(sel + " button").forEach((b) => (b.onclick = () => {
-    document.querySelectorAll(sel + " button").forEach((x) => x.classList.toggle("on", x === b));
+  $$(sel + " button").forEach((b) => (b.onclick = () => {
+    $$(sel + " button").forEach((x) => x.classList.toggle("on", x === b));
     F[cle] = b.dataset.v; rendreRecettes();
   }));
 }
-chips("#f-mode", "mode"); chips("#f-cat", "cat");
+chips("#f-mode", "mode"); chips("#f-cat", "cat"); chips("#f-viande", "viande"); chips("#f-accomp", "accomp"); chips("#f-temps", "temps");
 let tq; $("#q").oninput = (e) => { clearTimeout(tq); tq = setTimeout(() => { F.q = e.target.value; rendreRecettes(); }, 150); };
 $("#tri").onchange = (e) => { F.tri = e.target.value; rendreRecettes(); };
 $("#cache-faits").onchange = (e) => { F.cache = e.target.checked; rendreRecettes(); };
-$("#liste-recettes").onclick = (e) => { const c = e.target.closest(".carte"); if (c) ouvrirFiche(c.dataset.id); };
 $("#fermer").onclick = fermerFiche;
 $("#fiche").onclick = (e) => { if (e.target.id === "fiche") fermerFiche(); };
 
@@ -359,14 +612,17 @@ $("#sem-prec").onclick = () => { semaineOffset--; rendreSemaine(); };
 $("#sem-suiv").onclick = () => { semaineOffset++; rendreSemaine(); };
 $("#mois-prec").onclick = () => { moisOffset--; rendreMois(); };
 $("#mois-suiv").onclick = () => { if (moisOffset < 0) { moisOffset++; rendreMois(); } };
-$("#v-mois").onclick = (e) => { const d = e.target.closest("[data-del-hist]"); if (d) ops([{ table: "history", action: "delete", id: d.dataset.delHist }]); };
+$("#v-mois").onclick = (e) => {
+  const d = e.target.closest("[data-del-hist]"); if (d) return ops([{ table: "history", action: "delete", id: d.dataset.delHist }]);
+  const t = e.target.closest("[data-r]"); if (t && trouver(t.dataset.r)) ouvrirFiche(t.dataset.r);
+};
 
 // ---------- Mise en route ----------
 function ouvrirSetup() { $("#setup").hidden = false; }
 let quiChoisi = moi;
-document.querySelectorAll("#qui button").forEach((b) => {
+$$("#qui button").forEach((b) => {
   if (b.dataset.v === moi) b.classList.add("on");
-  b.onclick = () => { quiChoisi = b.dataset.v; document.querySelectorAll("#qui button").forEach((x) => x.classList.toggle("on", x === b)); };
+  b.onclick = () => { quiChoisi = b.dataset.v; $$("#qui button").forEach((x) => x.classList.toggle("on", x === b)); };
 });
 $("#setup-ok").onclick = async () => {
   const p = $("#pin").value.trim();
@@ -381,7 +637,11 @@ $("#setup-ok").onclick = async () => {
 };
 
 // ---------- Démarrage ----------
-fetch("data/recettes.json?v=" + Date.now()).then((r) => r.json()).then((d) => { RECETTES = d; rendreTout(); });
+Promise.all([
+  fetch("data/recettes.json?v=" + Date.now()).then((r) => r.json()),
+  fetch("data/nutrition.json?v=" + Date.now()).then((r) => r.json()).catch(() => null),
+]).then(([d, n]) => { RECETTES = d; NUT = n; rendreTout(); });
+majSelection();
 rendreTout();
 if (!pin || !moi) ouvrirSetup(); else charger(true);
 }
