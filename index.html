@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <title>Recettes</title>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="top">
@@ -184,10 +184,17 @@
   <button data-vue="mois"><svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>Suivi</button>
 </nav>
 
-<div id="fiche" class="fiche" hidden>
+<div id="fiche" class="fiche pop" hidden>
   <div class="fiche-int">
     <button class="fermer" id="fermer" aria-label="Fermer">×</button>
     <div id="fiche-contenu"></div>
+  </div>
+</div>
+
+<div id="pas" class="fiche pop pas" hidden>
+  <div class="fiche-int">
+    <button class="fermer" id="fermer-pas" aria-label="Fermer">×</button>
+    <div id="pas-contenu"></div>
   </div>
 </div>
 
@@ -233,7 +240,7 @@
 
 <div id="toast" class="toast" hidden></div>
 
-<script src="config.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>

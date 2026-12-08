@@ -181,3 +181,32 @@ button{-webkit-user-select:none;user-select:none}
 .apercu img{max-width:100%;max-height:260px;border-radius:12px;display:block;margin:0 auto 12px}
 .etapes.petit{font-size:14px;margin-bottom:6px}
 #panneau .contenu{padding:18px}
+
+/* Fiche recette en fenêtre (pas plein écran) */
+.fiche.pop{align-items:center;padding:calc(18px + var(--safe-t)) 12px calc(18px + var(--safe-b))}
+.fiche.pop .fiche-int{border-radius:20px;max-height:min(86vh,760px);display:flex;flex-direction:column;overflow:hidden;padding:0;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.fiche.pop .fermer{position:absolute;top:10px;right:10px;margin:0;float:none;width:36px;height:36px;font-size:22px}
+.f-tete{display:flex;gap:12px;align-items:center;padding:14px 56px 10px 14px}
+.photo.petite{width:64px;height:64px;aspect-ratio:auto;border-radius:14px;flex:none;font-size:22px}
+.f-titre h2{font-size:19px;line-height:1.2;margin:0 0 2px}
+.f-titre .aide{margin:0;font-size:13px}
+.f-onglets{display:flex;gap:4px;padding:0 10px 8px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ligne)}
+.f-onglets::-webkit-scrollbar{display:none}
+.f-onglets button{flex:none;border:0;background:none;padding:7px 9px;border-radius:999px;font-size:13px;color:var(--doux);font-weight:600}
+.f-onglets button.on{background:var(--ink);color:var(--bg)}
+.f-corps{overflow-y:auto;flex:1;padding:14px 16px 20px;-webkit-overflow-scrolling:touch}
+.f-corps .bloc:first-child{margin-top:0}
+.principal.vert{background:var(--basilic)}
+.boutons .boutons{margin-top:0}
+/* Pas à pas */
+.fiche.pas{z-index:12;background:rgba(0,0,0,.55)}
+.fiche.pas .fiche-int{max-width:560px;padding:18px 18px 16px}
+.pas-haut{display:flex;flex-direction:column;gap:2px;padding-right:44px}
+.pas-haut strong{font-size:15px;color:var(--tomate)}
+.pas-barre{height:6px;background:var(--ligne);border-radius:3px;margin:12px 0 4px;overflow:hidden}
+.pas-barre i{display:block;height:100%;background:var(--tomate);border-radius:3px;transition:width .25s}
+.pas-texte{font-size:22px;line-height:1.4;font-weight:500;margin:18px 0;overflow-y:auto;max-height:45vh}
+.pas-ing{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.pas-ing span{background:var(--basilic-f);color:var(--basilic);border-radius:8px;padding:5px 9px;font-size:13px}
+.pas-nav{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}
+.pas-nav button:disabled{opacity:.4}

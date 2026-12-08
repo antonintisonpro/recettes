@@ -346,74 +346,135 @@ function ouvrirFiche(id) {
   const r = trouver(id); if (!r) return;
   const pref = LS.get("appareil", "");
   fiche = { r, n: LS.get("personnes", 2), mode: (r.modes || []).includes(pref) ? pref : (r.modes || [])[0], qa: [] };
+  fiche.onglet = "apercu";
   rendreFiche();
   $("#fiche").hidden = false;
-  $("#fiche .fiche-int").scrollTop = 0;
   document.body.style.overflow = "hidden";
 }
 function fermerFiche() { $("#fiche").hidden = true; document.body.style.overflow = ""; fiche = null; }
 function qaHTML() {
   return fiche.qa.map((m) => `<div class="qa-${m.role}">${esc(m.content)}${m.role === "assistant" && m.enCours ? '<span class="curseur"></span>' : ""}</div>`).join("");
 }
+const ONGLETS_F = [["apercu", "Aperçu"], ["ing", "Ingrédients"], ["etapes", "Étapes"], ["nut", "Nutrition"], ["qa", "Question"]];
+function etapesDe(r, mode) { return r.importe ? r.etapes : [...(r.prep || []), ...((r.c && r.c[mode]) || [])]; }
 function rendreFiche() {
   if (!fiche) return;
   const { r, n, mode } = fiche;
+  const og = fiche.onglet || "apercu";
   const ings = ingredientsPour(r, n);
-  const etapes = r.importe ? r.etapes : [...(r.prep || []), ...((r.c && r.c[mode]) || [])];
+  const etapes = etapesDe(r, mode);
   const h = histo()[r.id];
   const fav = estFav(r.id), fait = faiteAujourdhui(r.id);
   const nonGardee = r.ia && !r.garde;
-  const scroll = $("#fiche .fiche-int").scrollTop;
-  $("#fiche-contenu").innerHTML = `
-    <div class="photo" id="f-photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}</div>
-    <div class="contenu">
-      <h2>${esc(r.t)}</h2>
-      <p class="credit" id="f-credit">${r.ajout ? "Recette ajoutée depuis un réseau social et mise au propre par l'IA : vérifie les quantités." : r.ia ? "Recette créée par l'IA à partir de ton frigo." : ""}</p>
+  const x = nutrition(r) || {};
+  const choixMode = (r.modes || []).length > 1 && !r.importe
+    ? `<div class="tabs-mode">${r.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${esc(MODES[m])}</button>`).join("")}</div>` : "";
+  const portions = `<div class="portions"><button id="moins" aria-label="Moins">−</button><strong>${n}</strong><button id="plus" aria-label="Plus">+</button><span>${n > 1 ? "personnes" : "personne"}</span></div>`;
+  const corps = {
+    apercu: `
+      <p class="credit" id="f-credit">${r.ajout ? "Ajoutée depuis un réseau social et mise au propre par l'IA : vérifie les quantités." : r.ia ? "Créée par l'IA à partir de ton frigo." : ""}</p>
+      <div class="macro">${x.kcal ? `<div><b>${x.kcal}</b> kcal</div>` : ""}${x.prot ? `<div><b>${fmt(x.prot)} g</b> prot.</div>` : ""}${r.tps ? `<div><b>${r.tps}</b> min</div>` : ""}<div>${r.cat === "sucre" ? "Sucré" : "Salé"}</div></div>
       ${nonGardee ? "" : `<p class="derniere ${h ? "" : "jamais"}">${h ? `Dernière fois : le ${dateLongue(h.last)} (${ilYa(h.last)}) · faite ${h.n} fois` : "Jamais faite pour l'instant"}</p>`}
-      <div class="boutons deux" style="margin-top:12px">
-        ${nonGardee ? `<button class="principal" id="b-garder">Garder dans nos recettes</button>` : `<button class="secondaire" id="b-fav">${fav ? "♥ Dans les favoris" : "♡ Ajouter aux favoris"}</button>`}
-        ${nonGardee ? `<button class="secondaire" id="b-autre">${r.ajout ? "Recommencer" : "Une autre idée"}</button>` : `<button class="${fait ? "principal" : "secondaire"}" id="b-fait">${fait ? "✓ Faite aujourd'hui" : "Je l'ai faite aujourd'hui"}</button>`}
-      </div>
-      <div class="bloc"><h3>Combien de personnes vont manger ?</h3>
-        <div class="portions"><button id="moins" aria-label="Moins">−</button><strong>${n}</strong><button id="plus" aria-label="Plus">+</button><span>${n > 1 ? "personnes" : "personne"}</span>${r.tps ? `<span style="margin-left:auto;color:var(--doux)">${r.tps} min</span>` : ""}</div>
-      </div>
-      ${(r.modes || []).length > 1 && !r.importe ? `<div class="bloc"><h3>Je le cuisine…</h3><div class="tabs-mode">${r.modes.map((m) => `<button data-m="${m}" class="${m === mode ? "on" : ""}">${esc(MODES[m])}</button>`).join("")}</div></div>` : ""}
-      <div class="bloc"><h3>Ingrédients</h3><ul class="ing">${ings.map((i) => `<li><span>${esc(i.nom)}</span><span>${i.brut ? "" : esc(fmtQte(i.qte, i.u))}</span></li>`).join("")}</ul></div>
-      <div class="bloc"><h3>Préparation${mode && !r.importe ? " — " + esc(MODES[mode] || mode) : ""}</h3><ol class="etapes">${etapes.map((e) => `<li>${esc(e)}</li>`).join("")}</ol></div>
-      <div class="bloc qa"><h3>Une question sur la recette ?</h3>
-        <div id="qa-fil">${qaHTML()}</div>
-        <form id="qa-form" class="ajout"><input id="qa-txt" placeholder="Ex. je peux remplacer la crème ? c'est cuit quand ?" autocomplete="off"><button>Demander</button></form>
-      </div>
-      <div class="bloc"><h3>Valeurs nutritionnelles</h3>${tableNut(r, n)}</div>
-      ${r.source && /^https:\/\//.test(r.source) ? `<p class="credit">Source : <a href="${esc(r.source)}" target="_blank" rel="noopener">voir la recette d'origine</a></p>` : ""}
+      <div class="bloc"><h3>Combien de personnes ?</h3>${portions}</div>
+      ${choixMode ? `<div class="bloc"><h3>Je le cuisine…</h3>${choixMode}</div>` : ""}
       <div class="boutons">
-        <button class="principal" id="b-courses">Ajouter à la liste de courses</button>
-        <button class="secondaire" id="b-semaine">Proposer pour la semaine</button>
+        <button class="principal" id="b-suivre">▶ Suivre la recette pas à pas</button>
+        <div class="boutons deux">
+          ${nonGardee ? `<button class="principal" id="b-garder">Garder la recette</button>` : `<button class="secondaire" id="b-fav">${fav ? "♥ Favori" : "♡ Favori"}</button>`}
+          ${nonGardee ? `<button class="secondaire" id="b-autre">${r.ajout ? "Recommencer" : "Autre idée"}</button>` : `<button class="${fait ? "principal vert" : "secondaire"}" id="b-fait">${fait ? "✓ Faite aujourd'hui" : "✓ Je l'ai faite"}</button>`}
+        </div>
+        <div class="boutons deux">
+          <button class="secondaire" id="b-courses">🛒 Aux courses</button>
+          <button class="secondaire" id="b-semaine">📅 Pour la semaine</button>
+        </div>
       </div>
-    </div>`;
-  $("#fiche .fiche-int").scrollTop = scroll;
+      ${r.source && /^https:\/\//.test(r.source) ? `<p class="credit">Source : <a href="${esc(r.source)}" target="_blank" rel="noopener">voir la recette d'origine</a></p>` : ""}`,
+    ing: `<div class="bloc">${portions}</div><ul class="ing">${ings.map((i) => `<li><span>${esc(i.nom)}</span><span>${i.brut ? "" : esc(fmtQte(i.qte, i.u))}</span></li>`).join("")}</ul>
+      <div class="boutons"><button class="secondaire" id="b-courses">🛒 Ajouter aux courses</button></div>`,
+    etapes: `${choixMode ? `<div class="bloc">${choixMode}</div>` : ""}<ol class="etapes">${etapes.map((e) => `<li>${esc(e)}</li>`).join("")}</ol>
+      <div class="boutons"><button class="principal" id="b-suivre">▶ Suivre pas à pas</button></div>`,
+    nut: `<div class="bloc">${portions}</div>${tableNut(r, n)}`,
+    qa: `<p class="aide">Une question pendant la préparation ? L'IA connaît la recette et répond tout de suite.</p>
+      <div id="qa-fil">${qaHTML()}</div>
+      <form id="qa-form" class="ajout"><input id="qa-txt" placeholder="Ex. je peux remplacer la crème ?" autocomplete="off"><button>Demander</button></form>`,
+  };
+  $("#fiche-contenu").innerHTML = `
+    <div class="f-tete">
+      <div class="photo petite" id="f-photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}</div>
+      <div class="f-titre"><h2>${esc(r.t)}</h2><span class="aide">${r.tps ? r.tps + " min · " : ""}${n} pers.${mode && MODES[mode] ? " · " + esc(MODES[mode]) : ""}</span></div>
+    </div>
+    <div class="f-onglets">${ONGLETS_F.map(([k, l]) => `<button data-o="${k}" class="${k === og ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="contenu f-corps">${corps[og]}</div>`;
   const ph = $("#f-photo");
   photoPour(r).then((p) => {
-    if (!p || !urlOk(p.url) || !fiche || fiche.r !== r) return;
+    if (!p || !urlOk(p.url) || !fiche || fiche.r !== r || !ph.isConnected) return;
     ph.style.backgroundImage = `url("${p.url.replace(/"/g, "%22")}")`; ph.classList.add("chargee");
-    if (p.commons && p.page && !r.ia) $("#f-credit").innerHTML = `Photo d'illustration : <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+    if (p.commons && p.page && !r.ia && $("#f-credit")) $("#f-credit").innerHTML = `Photo : <a href="${esc(p.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
   });
-  $("#moins").onclick = () => { fiche.n = Math.max(1, fiche.n - 1); LS.set("personnes", fiche.n); rendreFiche(); };
-  $("#plus").onclick = () => { fiche.n = Math.min(20, fiche.n + 1); LS.set("personnes", fiche.n); rendreFiche(); };
+  $$(".f-onglets button").forEach((b) => (b.onclick = () => { fiche.onglet = b.dataset.o; rendreFiche(); $(".f-corps").scrollTop = 0; if (b.dataset.o === "qa") setTimeout(() => $("#qa-txt") && $("#qa-txt").focus(), 50); }));
+  const on = (id, f) => $$("#" + id).forEach((b) => (b.onclick = f));
+  on("moins", () => { fiche.n = Math.max(1, fiche.n - 1); LS.set("personnes", fiche.n); rendreFiche(); });
+  on("plus", () => { fiche.n = Math.min(20, fiche.n + 1); LS.set("personnes", fiche.n); rendreFiche(); });
   $$(".tabs-mode button").forEach((b) => (b.onclick = () => { fiche.mode = b.dataset.m; rendreFiche(); }));
-  $("#b-courses").onclick = () => ajouterCourses([r], n);
-  $("#b-semaine").onclick = () => { ops([{ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: nonGardee ? "" : r.id, title: r.t, note: `${n} pers.`, ts: Date.now() } }]); toast("Ajoutée aux idées de la semaine"); };
-  if ($("#b-fav")) $("#b-fav").onclick = () => { basculerFav(r.id); rendreFiche(); };
-  if ($("#b-fait")) $("#b-fait").onclick = () => { basculerFait(r, n); rendreFiche(); };
-  if ($("#b-garder")) $("#b-garder").onclick = () => {
+  on("b-courses", () => ajouterCourses([r], n));
+  on("b-semaine", () => { ops([{ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: nonGardee ? "" : r.id, title: r.t, note: `${n} pers.`, ts: Date.now() } }]); toast("Ajoutée aux idées de la semaine"); });
+  on("b-fav", () => { basculerFav(r.id); rendreFiche(); });
+  on("b-fait", () => { basculerFait(r, n); rendreFiche(); });
+  on("b-suivre", () => ouvrirPas(0));
+  on("b-garder", () => {
     const data = { ...r }; delete data._pf; delete data._txt; delete data.n;
     ops([{ table: "imports", action: "upsert", row: { id: r.id, data, who: moi, ts: Date.now() } }]);
     delete iaTemp[r.id]; cacheToutes = null; toast("Recette gardée");
     const g = trouver(r.id); if (g) { fiche.r = g; rendreFiche(); }
-  };
-  if ($("#b-autre")) $("#b-autre").onclick = () => { fermerFiche(); if (r.ajout) ouvrirAjout(); else genererIA(); };
-  $("#qa-form").onsubmit = (e) => { e.preventDefault(); poserQuestion($("#qa-txt").value.trim()); };
+  });
+  on("b-autre", () => { fermerFiche(); if (r.ajout) ouvrirAjout(); else genererIA(); });
+  if ($("#qa-form")) $("#qa-form").onsubmit = (e) => { e.preventDefault(); poserQuestion($("#qa-txt").value.trim()); };
 }
+
+// ---------- Mode pas à pas (fenêtre dédiée) ----------
+let pas = null, verrouEcran = null;
+async function garderEcranAllume(oui) {
+  try {
+    if (oui && "wakeLock" in navigator && !verrouEcran) { verrouEcran = await navigator.wakeLock.request("screen"); verrouEcran.addEventListener("release", () => (verrouEcran = null)); }
+    if (!oui && verrouEcran) { await verrouEcran.release(); verrouEcran = null; }
+  } catch {}
+}
+function ouvrirPas(i) {
+  if (!fiche) return;
+  pas = { i, etapes: etapesDe(fiche.r, fiche.mode) };
+  if (!pas.etapes.length) return toast("Pas d'étapes pour cette recette");
+  rendrePas(); $("#pas").hidden = false; garderEcranAllume(true);
+}
+function fermerPas() { $("#pas").hidden = true; pas = null; garderEcranAllume(false); }
+function rendrePas() {
+  const { i, etapes } = pas, tot = etapes.length;
+  const ings = ingredientsPour(fiche.r, fiche.n);
+  const txt = norm(etapes[i]);
+  const utiles = ings.filter((g) => !g.brut && norm(g.nom).split(/\s+/).some((m) => m.length > 3 && txt.includes(m.replace(/s$/, ""))));
+  $("#pas-contenu").innerHTML = `
+    <div class="pas-haut"><strong>Étape ${i + 1} sur ${tot}</strong><span class="aide">${esc(fiche.r.t)}</span></div>
+    <div class="pas-barre"><i style="width:${((i + 1) / tot) * 100}%"></i></div>
+    <p class="pas-texte">${esc(etapes[i])}</p>
+    ${utiles.length ? `<div class="pas-ing">${utiles.map((g) => `<span>${esc(g.nom)} : <b>${esc(fmtQte(g.qte, g.u))}</b></span>`).join("")}</div>` : ""}
+    <div class="pas-nav">
+      <button class="secondaire" id="pas-prec" ${i === 0 ? "disabled" : ""}>‹ Retour</button>
+      ${i < tot - 1 ? `<button class="principal" id="pas-suiv">Suivante ›</button>` : `<button class="principal vert" id="pas-fin">✓ Terminé</button>`}
+    </div>`;
+  if ($("#pas-prec")) $("#pas-prec").onclick = () => { pas.i--; rendrePas(); };
+  if ($("#pas-suiv")) $("#pas-suiv").onclick = () => { pas.i++; rendrePas(); };
+  if ($("#pas-fin")) $("#pas-fin").onclick = () => {
+    const r = fiche.r; fermerPas();
+    if (!(r.ia && !r.garde) && !faiteAujourdhui(r.id)) basculerFait(r, fiche.n);
+    toast("Bon appétit ! Recette notée comme faite"); rendreFiche();
+  };
+}
+$("#pas").onclick = (e) => { if (e.target.id === "pas") fermerPas(); };
+$("#fermer-pas").onclick = fermerPas;
+(() => { let x0 = null; const el = $("#pas");
+  el.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true });
+  el.addEventListener("touchend", (e) => { if (x0 == null || !pas) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (dx < -60 && pas.i < pas.etapes.length - 1) { pas.i++; rendrePas(); } else if (dx > 60 && pas.i > 0) { pas.i--; rendrePas(); } });
+})();
 
 // ---------- Question à l'IA (réponse en direct) ----------
 let qEnCours = false;
@@ -430,7 +491,7 @@ async function poserQuestion(q) {
   fiche.qa.push(rep);
   qEnCours = true;
   const fil = () => { const f = $("#qa-fil"); if (f) { f.innerHTML = qaHTML(); } };
-  fil(); $("#qa-txt").value = "";
+  fil(); if ($("#qa-txt")) $("#qa-txt").value = "";
   try {
     const res = await fetch(API("/api/question"), {
       method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin || "" },
