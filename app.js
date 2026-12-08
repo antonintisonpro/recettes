@@ -968,10 +968,10 @@ function resumeIng(r) {
   return (r.ing || []).filter(([nom]) => !/sel|poivre|huile|eau|epice|bouillon|ail en poudre/.test(norm(nom)))
     .map(([nom, q, u]) => [nom, grammes(nom, q, u)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([nom]) => nom).join(", ");
 }
-function ligneMenu(r, i, n) {
-  return `<div class="jm" data-id="${esc(r.id)}"><div class="photo jm-ph" data-id="${esc(r.id)}">${esc(r.t[0])}</div>
+function ligneMenu(r, i, n, garde) {
+  return `<div class="jm ${garde ? "garde" : ""}" data-id="${esc(r.id)}"><div class="photo jm-ph" data-id="${esc(r.id)}">${esc(r.t[0])}</div>
     <div class="jm-c"><b>${esc(r.t)}</b><small>${esc(resumeIng(r))}</small>
-      <div class="jm-b"><button data-chg="${i}">Remplacer</button>
+      <div class="jm-b"><button data-lock="${i}" class="${garde ? "on" : ""}">${garde ? "📌 Gardé" : "📌 Garder"}</button><button data-chg="${i}" ${garde ? "disabled" : ""}>↻</button>
         <span class="jm-n"><button data-moins="${i}" aria-label="Moins">−</button>${n} 🍴<button data-plus="${i}" aria-label="Plus">+</button></span>
         <button data-del="${i}" aria-label="Retirer">🗑</button></div></div></div>`;
 }
@@ -979,12 +979,31 @@ function clicMenu(e, m, sauver, rendre) {
   const g = (k) => e.target.closest("[data-" + k + "]");
   m.ns = m.ns || m.ids.map(() => m.p || LS.get("personnes", 2));
   let b;
-  if ((b = g("chg"))) { const nv = choisirInspi(1, Date.now().toString(36), m.ids)[0]; if (nv) m.ids[+b.dataset.chg] = nv; else toast("Plus d'autre idée avec ces options"); }
+  m.lock = m.lock || [];
+  if ((b = g("lock"))) { const id = m.ids[+b.dataset.lock], k = m.lock.indexOf(id); k >= 0 ? m.lock.splice(k, 1) : m.lock.push(id); }
+  else if ((b = g("melange"))) { melanger(m, +b.dataset.melange); }
+  else if ((b = g("chg"))) { const nv = choisirInspi(1, Date.now().toString(36), m.ids)[0]; if (nv) m.ids[+b.dataset.chg] = nv; else toast("Plus d'autre idée avec ces options"); }
   else if ((b = g("moins"))) { const i = +b.dataset.moins; m.ns[i] = Math.max(1, m.ns[i] - 1); }
   else if ((b = g("plus"))) { const i = +b.dataset.plus; m.ns[i] = Math.min(20, m.ns[i] + 1); }
-  else if ((b = g("del"))) { const i = +b.dataset.del; m.ids.splice(i, 1); m.ns.splice(i, 1); }
+  else if ((b = g("del"))) { const i = +b.dataset.del; m.lock = m.lock.filter((x) => x !== m.ids[i]); m.ids.splice(i, 1); m.ns.splice(i, 1); }
   else { const l = e.target.closest(".jm"); if (l && !e.target.closest("button")) ouvrirFiche(l.dataset.id); return false; }
   sauver(m); rendre(); return true;
+}
+// 🔀 : remplace tous les plats non gardés, et complète jusqu'au nombre de repas voulu
+function melanger(m, cible) {
+  m.lock = (m.lock || []).filter((id) => m.ids.includes(id));
+  m.vus = [...new Set([...(m.vus || []), ...m.ids])].slice(-200);
+  const n0 = m.p || LS.get("personnes", 2);
+  const garder = m.ids.map((id, i) => [id, m.ns[i] || n0]).filter(([id]) => m.lock.includes(id));
+  const manque = Math.max(0, cible - garder.length);
+  let nv = choisirInspi(manque, Date.now().toString(36), garder.map(([id]) => id).concat(m.vus));
+  if (nv.length < manque) nv = nv.concat(choisirInspi(manque - nv.length, Date.now().toString(36) + "b", garder.map(([id]) => id).concat(nv)));
+  if (!nv.length && manque) toast("Plus d'autre idée avec ces filtres");
+  m.ids = garder.map(([id]) => id).concat(nv); m.ns = garder.map(([, n]) => n).concat(nv.map(() => n0));
+}
+function barreMelange(m, cible) {
+  const g = (m.lock || []).filter((id) => m.ids.includes(id)).length;
+  return `<div class="melange"><button data-melange="${cible}" class="principal">🔀 Autres idées</button><span>${g ? `${g} gardé${g > 1 ? "s" : ""} sur ${cible}` : "Touche 📌 sur ce qui te plaît, puis 🔀 pour changer le reste"}</span></div>`;
 }
 function coursesMenu(m) {
   m.ns = m.ns || m.ids.map(() => m.p || LS.get("personnes", 2));
@@ -997,10 +1016,11 @@ function rendreInspi() {
   const l = inspi.ids.map(trouver).filter(Boolean);
   const tot = l.reduce((s, r) => s + ((r.n && r.n.kcal) || 0), 0);
   el.innerHTML = `<h3 class="sous">Ton menu : ${l.length} repas pour ${inspi.p} pers.</h3>
-    <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, (inspi.ns || [])[i] || inspi.p)).join("")}</div>
+    ${barreMelange(inspi, inR)}
+    <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, (inspi.ns || [])[i] || inspi.p, (inspi.lock || []).includes(r.id))).join("")}</div>
     <p class="aide">Moyenne : ${Math.round(tot / l.length)} kcal par personne et par repas.</p>
     <button id="in-courses" class="principal large jm-go">Créer la liste de courses</button>
-    <div class="boutons deux"><button id="in-semaine" class="secondaire">📅 Mettre dans la semaine</button><button id="in-autre" class="secondaire">🔀 Tout changer</button></div>`;
+    <div class="boutons deux"><button id="in-semaine" class="secondaire">📅 Mettre dans la semaine</button><button id="in-autre" class="secondaire">Tout recommencer</button></div>`;
   el.querySelectorAll(".photo").forEach((p) => io.observe(p));
 }
 $("#in-go").onclick = () => {
@@ -1035,7 +1055,8 @@ function rendreMenuAuto() {
   const l = m.ids.map(trouver).filter(Boolean);
   el.innerHTML = `<div class="menu-auto"><h3>🍽️ Menu proposé pour ${cible ? "la semaine prochaine" : "cette semaine"}</h3>
     <p class="aide">5 plats de saison, viandes variées, sans ce que vous n'aimez pas. Change ce qui ne te plaît pas, puis valide.</p>
-    <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, m.ns[i])).join("")}</div>
+    ${barreMelange(m, 5)}
+    <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, m.ns[i], (m.lock || []).includes(r.id))).join("")}</div>
     <button id="ma-ok" class="principal large jm-go">Valider et créer la liste de courses</button>
     <div class="boutons deux"><button id="ma-sans" class="secondaire">Valider sans les courses</button><button id="ma-non" class="secondaire">Pas cette fois</button></div></div>`;
   el.querySelectorAll(".photo").forEach((p) => io.observe(p));
