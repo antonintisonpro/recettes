@@ -420,7 +420,7 @@ function rendreFiche() {
   on("b-semaine", () => { ops([{ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: nonGardee ? "" : r.id, title: r.t, note: `${n} pers.`, ts: Date.now() } }]); toast("Ajoutée aux idées de la semaine"); });
   on("b-fav", () => { basculerFav(r.id); rendreFiche(); });
   on("b-fait", () => { basculerFait(r, n); rendreFiche(); });
-  on("b-suivre", () => ouvrirPas(0));
+  on("b-suivre", () => ouvrirPas());
   on("b-garder", () => {
     const data = { ...r }; delete data._pf; delete data._txt; delete data.n;
     ops([{ table: "imports", action: "upsert", row: { id: r.id, data, who: moi, ts: Date.now() } }]);
@@ -439,29 +439,28 @@ async function garderEcranAllume(oui) {
     if (!oui && verrouEcran) { await verrouEcran.release(); verrouEcran = null; }
   } catch {}
 }
-function ouvrirPas(i) {
+function ouvrirPas() {
   if (!fiche) return;
-  pas = { i, etapes: etapesDe(fiche.r, fiche.mode) };
+  pas = { etapes: etapesDe(fiche.r, fiche.mode), faites: new Set() };
   if (!pas.etapes.length) return toast("Pas d'étapes pour cette recette");
-  rendrePas(); $("#pas").hidden = false; garderEcranAllume(true);
+  rendrePas(); $("#pas").hidden = false; $("#pas .fiche-int").scrollTop = 0; garderEcranAllume(true);
 }
 function fermerPas() { $("#pas").hidden = true; pas = null; garderEcranAllume(false); }
 function rendrePas() {
-  const { i, etapes } = pas, tot = etapes.length;
+  const { etapes, faites } = pas, tot = etapes.length;
   const ings = ingredientsPour(fiche.r, fiche.n);
-  const txt = norm(etapes[i]);
-  const utiles = ings.filter((g) => !g.brut && norm(g.nom).split(/\s+/).some((m) => m.length > 3 && txt.includes(m.replace(/s$/, ""))));
+  const courante = etapes.findIndex((_, k) => !faites.has(k));
+  const qtes = (txt) => { txt = norm(txt); return ings.filter((g) => !g.brut && norm(g.nom).split(/\s+/).some((m) => m.length > 3 && txt.includes(m.replace(/s$/, "")))); };
   $("#pas-contenu").innerHTML = `
-    <div class="pas-haut"><strong>Étape ${i + 1} sur ${tot}</strong><span class="aide">${esc(fiche.r.t)}</span></div>
-    <div class="pas-barre"><i style="width:${((i + 1) / tot) * 100}%"></i></div>
-    <p class="pas-texte">${esc(etapes[i])}</p>
-    ${utiles.length ? `<div class="pas-ing">${utiles.map((g) => `<span>${esc(g.nom)} : <b>${esc(fmtQte(g.qte, g.u))}</b></span>`).join("")}</div>` : ""}
-    <div class="pas-nav">
-      <button class="secondaire" id="pas-prec" ${i === 0 ? "disabled" : ""}>‹ Retour</button>
-      ${i < tot - 1 ? `<button class="principal" id="pas-suiv">Suivante ›</button>` : `<button class="principal vert" id="pas-fin">✓ Terminé</button>`}
-    </div>`;
-  if ($("#pas-prec")) $("#pas-prec").onclick = () => { pas.i--; rendrePas(); };
-  if ($("#pas-suiv")) $("#pas-suiv").onclick = () => { pas.i++; rendrePas(); };
+    <div class="pas-haut"><strong>${esc(fiche.r.t)}</strong><span class="aide">${fiche.n} pers.${fiche.mode && MODES[fiche.mode] ? " · " + esc(MODES[fiche.mode]) : ""} · ${faites.size}/${tot} étapes faites</span></div>
+    <div class="pas-barre"><i style="width:${(faites.size / tot) * 100}%"></i></div>
+    <ol class="pas-liste">${etapes.map((e, k) => { const q = qtes(e); return `
+      <li class="${faites.has(k) ? "faite" : ""} ${k === courante ? "courante" : ""}" data-k="${k}">
+        <span class="pas-num">${faites.has(k) ? "✓" : k + 1}</span>
+        <div><p>${esc(e)}</p>${q.length ? `<div class="pas-ing">${q.map((g) => `<span>${esc(g.nom)} : <b>${esc(fmtQte(g.qte, g.u))}</b></span>`).join("")}</div>` : ""}</div>
+      </li>`; }).join("")}</ol>
+    ${courante === -1 ? `<button class="principal vert large" id="pas-fin">✓ Recette terminée</button>` : `<p class="aide centre">Touche une étape pour la cocher.</p>`}`;
+  $$(".pas-liste li").forEach((li) => (li.onclick = () => { const k = +li.dataset.k; faites.has(k) ? faites.delete(k) : faites.add(k); rendrePas(); }));
   if ($("#pas-fin")) $("#pas-fin").onclick = () => {
     const r = fiche.r; fermerPas();
     if (!(r.ia && !r.garde) && !faiteAujourdhui(r.id)) basculerFait(r, fiche.n);
@@ -470,11 +469,7 @@ function rendrePas() {
 }
 $("#pas").onclick = (e) => { if (e.target.id === "pas") fermerPas(); };
 $("#fermer-pas").onclick = fermerPas;
-(() => { let x0 = null; const el = $("#pas");
-  el.addEventListener("touchstart", (e) => (x0 = e.touches[0].clientX), { passive: true });
-  el.addEventListener("touchend", (e) => { if (x0 == null || !pas) return; const dx = e.changedTouches[0].clientX - x0; x0 = null;
-    if (dx < -60 && pas.i < pas.etapes.length - 1) { pas.i++; rendrePas(); } else if (dx > 60 && pas.i > 0) { pas.i--; rendrePas(); } });
-})();
+
 
 // ---------- Question à l'IA (réponse en direct) ----------
 let qEnCours = false;
@@ -846,7 +841,8 @@ function ouvrirAjout() {
     <label class="bouton-fichier secondaire">📷 Ajouter une capture ou une photo<input type="file" id="aj-img" accept="image/*" hidden></label>
     <div id="aj-apercu" class="apercu" hidden></div>
     <textarea id="aj-txt" rows="6" placeholder="Colle ou dicte la recette ici (ingrédients, quantités, étapes…)"></textarea>
-    <input id="aj-lien" class="champ" placeholder="Lien de la vidéo (facultatif)" autocomplete="off" inputmode="url">
+    <input id="aj-lien" class="champ" placeholder="Lien de la vidéo TikTok (Partager › Copier le lien)" autocomplete="off" inputmode="url">
+    <p class="aide">Avec un lien TikTok, l'appli lit toute seule la description de la vidéo. Si la recette n'est que dans la vidéo, ajoute une capture d'écran.</p>
     <button id="aj-go" class="principal large">Créer la fiche</button>
     <p id="aj-etat" class="aide"></p></div>`);
   $("#aj-img").onchange = async (e) => {
@@ -858,7 +854,7 @@ function ouvrirAjout() {
   };
   $("#aj-go").onclick = async () => {
     const texte = $("#aj-txt").value.trim(), lien = $("#aj-lien").value.trim();
-    if (!texte && !ajoutImage) return toast("Ajoute une capture ou colle la recette");
+    if (!texte && !lien && !ajoutImage) return toast("Ajoute une capture, colle la recette ou le lien de la vidéo");
     const b = $("#aj-go"); b.disabled = true;
     $("#aj-etat").innerHTML = `<span class="chargement"></span>L'IA lit la recette… (10 à 40 secondes)`;
     try {

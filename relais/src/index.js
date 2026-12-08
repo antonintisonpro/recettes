@@ -230,13 +230,35 @@ async function texteDeCapture(env, dataUrl) {
   }
 }
 
+// TikTok fournit officiellement le texte de la description d'une vidéo (oEmbed), sans connexion.
+async function infosTikTok(lien) {
+  try {
+    let url = lien;
+    if (/vm\.tiktok\.com|vt\.tiktok\.com|tiktok\.com\/t\//.test(url)) {
+      const r = await fetch(url, { redirect: "manual", headers: { "User-Agent": "Mozilla/5.0" } });
+      const loc = r.headers.get("location"); if (loc) url = loc.split("?")[0];
+    }
+    const r = await fetch("https://www.tiktok.com/oembed?url=" + encodeURIComponent(url), { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!r.ok) return null;
+    const j = await r.json();
+    return { titre: String(j.title || ""), auteur: String(j.author_name || ""), vignette: /^https:\/\//.test(j.thumbnail_url || "") ? j.thumbnail_url : null };
+  } catch { return null; }
+}
+
 async function recetteDepuisTexte(env, body) {
   let texte = String(body.texte || "").slice(0, 4000);
+  let vignette = null;
+  const lienBrut = String(body.lien || "") || (texte.match(/https:\/\/\S*tiktok\.com\S*/) || [""])[0];
+  if (/tiktok\.com/.test(lienBrut)) {
+    const t = await infosTikTok(lienBrut.trim());
+    if (t && t.titre) { texte += "\n\n[Description de la vidéo TikTok" + (t.auteur ? " de " + t.auteur : "") + "]\n" + t.titre.slice(0, 3000); vignette = t.vignette; }
+  }
   if (body.image) {
     const lu = await texteDeCapture(env, body.image).catch(() => "");
     if (lu) texte += "\n\n[Texte lu sur la capture d'écran]\n" + lu.slice(0, 3000);
   }
-  if (texte.trim().length < 10) throw new Error("Colle ou dicte la recette, ou ajoute une capture d'écran");
+  const utile = texte.replace(/https?:\/\/\S+/g, "").trim();
+  if (utile.length < 10) throw new Error(/tiktok|instagram/i.test(texte + lienBrut) ? "La vidéo ne contient pas la recette en description. Fais une capture d'écran du moment où la recette s'affiche, ou dicte-la" : "Colle ou dicte la recette, ou ajoute une capture d'écran");
   const sys = `Tu transformes une recette vue sur un réseau social (texte brouillon, collé ou dicté, parfois lu sur une capture) en fiche recette propre, en français.
 Garde les ingrédients et quantités indiqués ; si une quantité manque, mets une quantité raisonnable. Complète les étapes manquantes de façon réaliste. Indique les appareils possibles parmi : mc (Monsieur Cuisine), air (air fryer), four, poele, sans. Donne pour chaque appareil indiqué ses étapes de cuisson (format Monsieur Cuisine : « durée / température / sens inverse / vitesse »).
 Réponds UNIQUEMENT avec un objet JSON valide :
@@ -269,7 +291,7 @@ Unités : g, ml, pc, cs, cc, gousse, tranche, pincée. Rayons : f, v, c, e, s, b
     img: String(r.img || r.t).slice(0, 80),
     tags: (Array.isArray(r.tags) ? r.tags : []).map(String).slice(0, 6).concat(["ajoutée"]),
     ing, prep: (Array.isArray(r.prep) ? r.prep : []).map(String).slice(0, 12), c,
-    source: lien, ia: true, ajout: true,
+    source: lien || (/^https:\/\//.test(lienBrut) ? lienBrut.slice(0, 300) : null), photo: body.image ? undefined : vignette || undefined, ia: true, ajout: true,
   };
 }
 

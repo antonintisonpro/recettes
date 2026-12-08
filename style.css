@@ -216,3 +216,15 @@ button{-webkit-user-select:none;user-select:none}
 .verrou.mode-faceid{cursor:pointer}
 .lien-code{border:0;background:none;color:var(--doux);font-size:15px;text-decoration:underline;padding:12px;min-height:44px}
 .pave[hidden],.points[hidden],.lien-code[hidden]{display:none}
+.fiche.pas .fiche-int{overflow-y:auto}
+.pas-liste{list-style:none;margin:14px 0 10px;padding:0;display:flex;flex-direction:column;gap:8px}
+.pas-liste li{display:flex;gap:12px;align-items:flex-start;padding:12px;border-radius:14px;background:var(--carte);border:1px solid var(--ligne);cursor:pointer}
+.pas-liste li p{margin:0;font-size:17px;line-height:1.45}
+.pas-liste li .pas-ing{margin:8px 0 0}
+.pas-num{flex:none;width:30px;height:30px;border-radius:50%;background:var(--tomate-f);color:var(--tomate);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px}
+.pas-liste li.courante{border-color:var(--tomate);box-shadow:0 0 0 2px var(--tomate-f)}
+.pas-liste li.courante .pas-num{background:var(--tomate);color:#fff}
+.pas-liste li.faite{opacity:.5}
+.pas-liste li.faite p{text-decoration:line-through}
+.pas-liste li.faite .pas-num{background:var(--basilic);color:#fff}
+.centre{text-align:center}
