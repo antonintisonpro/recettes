@@ -388,20 +388,20 @@ const estFav = (id) => (S.favs || []).some((f) => f.id === id);
 const faiteAujourdhui = (id) => (S.history || []).find((h) => h.recipe_id === id && h.day === today());
 
 function carteHTML(r) {
+  // Présentation en lignes façon Jow : photo ronde, titre, ingrédients principaux, boutons
   const h = histo()[r.id];
   const n = r.n || {};
-  return `<div class="carte ${choisies.has(r.id) ? "choisie" : ""}" data-id="${esc(r.id)}" role="button" tabindex="0">
-    <div class="photo" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}
-      <span class="sel-coche">${choisies.has(r.id) ? "✓" : ""}</span>
-      ${h ? `<span class="badge-fait">Faite ${ilYa(h.last)}</span>` : ""}
-    </div>
-    <div class="c-act">
-      <button class="fav ${estFav(r.id) ? "on" : ""}" data-fav="${esc(r.id)}" aria-label="Favori">${ICO.coeur}</button>
-      <button class="fait ${faiteAujourdhui(r.id) ? "on" : ""}" data-fait="${esc(r.id)}" aria-label="Je l'ai faite aujourd'hui">${ICO.check}</button>
-    </div>
-    <div class="corps"><h3>${esc(r.t)}</h3>
-      <div class="meta">${n.kcal ? `<span><b>${n.kcal}</b> kcal</span>` : r.kcal ? `<span><b>${r.kcal}</b> kcal</span>` : ""}${n.prot ? `<span><b>${fmt(n.prot)} g</b> prot.</span>` : ""}${n.gluc != null ? `<span>${fmt(n.gluc)} g gluc.</span>` : ""}${r.tps ? `<span>${r.tps} min</span>` : ""}</div>
-      <div class="modes">${(r.modes || []).map((m) => `<span class="mode">${esc(MODES[m] || (m === "source" ? "Importée" : m))}</span>`).join("")}${r.ia ? `<span class="mode">IA</span>` : ""}</div>
+  const kcal = n.kcal || r.kcal;
+  return `<div class="carte jm ${choisies.has(r.id) ? "choisie" : ""}" data-id="${esc(r.id)}" role="button" tabindex="0">
+    <div class="photo jm-ph" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}<span class="sel-coche">${choisies.has(r.id) ? "✓" : ""}</span></div>
+    <div class="jm-c"><b>${esc(r.t)}</b>
+      <small>${esc(r.ing ? resumeIng(r) : (r.bruts || []).slice(0, 4).join(", "))}</small>
+      <span class="jm-meta">${r.tps ? `⏱ ${r.tps} min` : ""}${kcal ? ` · 🔥 ${kcal} kcal` : ""}${n.prot ? ` · 💪 ${fmt(n.prot)} g` : ""}${r.ia ? " · IA" : ""}</span>
+      ${h ? `<span class="jm-fait">Faite ${ilYa(h.last)}</span>` : ""}
+      <div class="jm-b c-act2">
+        <button class="fav ${estFav(r.id) ? "on" : ""}" data-fav="${esc(r.id)}" aria-label="Favori">${estFav(r.id) ? "♥" : "♡"} Favori</button>
+        <button class="fait ${faiteAujourdhui(r.id) ? "on" : ""}" data-fait="${esc(r.id)}" aria-label="Je l'ai faite aujourd'hui">✓ ${faiteAujourdhui(r.id) ? "Faite" : "Faite ?"}</button>
+      </div>
     </div></div>`;
 }
 function poserGrille(el, liste, vide) {
@@ -974,9 +974,17 @@ function rendreSemaine() {
   const el = $("#idees");
   if (!l.length) { el.innerHTML = `<p class="vide">Pas encore d'idée pour cette semaine.</p>`; return; }
   const qui = [...new Set(l.map((x) => x.who || "?"))];
-  el.innerHTML = qui.map((w) => `<div class="qui-bloc"><h3>Idées de ${esc(w)}</h3>${l.filter((x) => (x.who || "?") === w).map((x) => `
-    <div class="idee ${x.recipe_id ? "lien" : ""}"><span class="titre" data-r="${esc(x.recipe_id || "")}">${esc(x.title)}${x.note ? ` <span class="qui">· ${esc(x.note)}</span>` : ""}</span>
-    <button class="suppr" data-del-idee="${esc(x.id)}" aria-label="Supprimer">×</button></div>`).join("")}</div>`).join("");
+  const nb = (x) => parseInt((x.note || "").match(/(\d+)\s*pers/)?.[1] || LS.get("personnes", 2));
+  el.innerHTML = `<div class="jm-liste">${l.map((x) => { const r = x.recipe_id && trouver(x.recipe_id); return r ? `
+    <div class="jm" data-idee="${esc(x.id)}"><div class="photo jm-ph" data-id="${esc(r.id)}">${esc(r.t[0])}</div>
+      <div class="jm-c"><b data-r="${esc(r.id)}">${esc(r.t)}</b><small>${esc(resumeIng(r))}</small><span class="jm-meta">Idée de ${esc(x.who || "?")}</span>
+        <div class="jm-b"><button data-rempl="${esc(x.id)}">Remplacer</button>
+          <span class="jm-n"><button data-im="${esc(x.id)}" aria-label="Moins">−</button>${nb(x)} 🍴<button data-ip="${esc(x.id)}" aria-label="Plus">+</button></span>
+          <button data-del-idee="${esc(x.id)}" aria-label="Supprimer">🗑</button></div></div></div>`
+    : `<div class="idee"><span class="titre">${esc(x.title)}${x.note ? ` <span class="qui">· ${esc(x.note)}</span>` : ""} <span class="qui">· ${esc(x.who || "")}</span></span><button class="suppr" data-del-idee="${esc(x.id)}" aria-label="Supprimer">×</button></div>`; }).join("")}</div>
+    ${l.some((x) => x.recipe_id && trouver(x.recipe_id)) ? `<button id="sem-courses" class="principal large jm-go">Créer la liste de courses</button>` : ""}`;
+  el.querySelectorAll(".photo").forEach((p) => io.observe(p));
+  void qui;
 }
 
 // ---------- Objectif sèche (aujourd'hui) ----------
@@ -1098,6 +1106,17 @@ $("#form-idee").onsubmit = (e) => {
   $("#idee-txt").value = "";
 };
 $("#idees").onclick = (e) => {
+  const g = (k) => e.target.closest("[data-" + k + "]");
+  const idee = (id) => (S.ideas || []).find((x) => x.id === id);
+  const n = (x) => parseInt((x.note || "").match(/(\d+)\s*pers/)?.[1] || LS.get("personnes", 2));
+  let b;
+  if (e.target.id === "sem-courses") {
+    (S.ideas || []).filter((x) => x.week === cleSemaine(semaineOffset) && x.recipe_id && trouver(x.recipe_id)).forEach((x) => ajouterCourses([trouver(x.recipe_id)], n(x)));
+    return toast("Liste de courses créée");
+  }
+  if ((b = g("rempl"))) { const x = idee(b.dataset.rempl); const deja = (S.ideas || []).filter((y) => y.week === x.week).map((y) => y.recipe_id); const nv = trouver(choisirInspi(1, Date.now().toString(36), deja)[0]); if (nv) ops([{ table: "ideas", action: "upsert", row: { ...x, recipe_id: nv.id, title: nv.t, ts: Date.now() } }]); return; }
+  if ((b = g("im")) || (b = g("ip"))) { const x = idee(b.dataset.im || b.dataset.ip); const v = Math.max(1, Math.min(20, n(x) + (b.dataset.im ? -1 : 1))); ops([{ table: "ideas", action: "upsert", row: { ...x, note: `${v} pers.`, ts: Date.now() } }]); return; }
+  const ph = e.target.closest(".jm"); if (ph && !e.target.closest("button")) { const r = ph.querySelector("[data-r]"); if (r) return ouvrirFiche(r.dataset.r); }
   const del = e.target.closest("[data-del-idee]");
   if (del) return ops([{ table: "ideas", action: "delete", id: del.dataset.delIdee }]);
   const t = e.target.closest("[data-r]"); if (t && t.dataset.r) ouvrirFiche(t.dataset.r);
