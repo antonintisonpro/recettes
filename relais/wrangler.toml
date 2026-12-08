@@ -9,3 +9,6 @@ database_id = "d867e3c2-a388-4020-83c9-8f4a006ff40c"
 
 [ai]
 binding = "AI"
+
+[observability]
+enabled = true
