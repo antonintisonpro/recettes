@@ -383,14 +383,14 @@ async function genererImage(ep, corps, max, q) {
 const iaEnCours = {};
 function photoIA(r) {
   const url = API("/photo/" + r.id + ".jpg");
-  if (LS.get("photoIA", {})[r.id]) return Promise.resolve({ url });
+  if (LS.get("photoIA2", {})[r.id]) return Promise.resolve({ url });
   if (iaEnCours[r.id]) return iaEnCours[r.id];
   return (iaEnCours[r.id] = fetch(url, { method: "HEAD" }).then(async (x) => {
     if (!x.ok) {
       if (!pin || !navigator.onLine) return null;
       if ((await genererImage("/api/photo", { id: r.id, titre: r.t, ingredients: resumeIng(r) }, 900, 0.8)) !== 200) return null;
     }
-    const m = LS.get("photoIA", {}); m[r.id] = 1; LS.set("photoIA", m);
+    const m = LS.get("photoIA2", {}); m[r.id] = 1; LS.set("photoIA2", m);
     return { url, ia: true };
   }).catch(() => null));
 }
