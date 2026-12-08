@@ -5,7 +5,7 @@
 "c":{"mc":["Mettre oignon et ail dans le bol : 5 s / vitesse 5.","Ajouter l'huile : rissoler 3 min / 120 °C / vitesse 1.","Ajouter poulet, curry, concentré et lait de coco : 18 min / 100 °C / sens inverse / vitesse 1.","Pendant ce temps, cuire le riz 11 min dans l'eau bouillante salée.","Servir avec la coriandre ciselée."],
 "poele":["Faire revenir oignon et ail émincés dans l'huile 3 min.","Ajouter le poulet et le dorer 5 min.","Ajouter curry, concentré et lait de coco, laisser mijoter 15 min à feu doux.","Cuire le riz 11 min dans l'eau bouillante salée.","Servir avec la coriandre."]}},
 
-{"id":"poulet-riz-airfryer","t":"Aiguillettes de poulet paprika, riz et haricots verts","cat":"sale","type":"plat","modes":["air","four"],"p":4,"tps":30,"img":"Grilled chicken rice green beans","kcal":520,"prot":45,"tags":["poulet","riz","sèche"],
+{"id":"poulet-riz-airfryer","t":"Aiguillettes de poulet paprika, riz et haricots verts","cat":"sale","type":"plat","modes":["air","four"],"p":4,"tps":30,"img":"Grilled chicken breast","kcal":520,"prot":45,"tags":["poulet","riz","sèche"],
 "ing":[["Aiguillettes de poulet",600,"g","v"],["Riz",260,"g","e"],["Haricots verts surgelés",500,"g","s"],["Paprika fumé",2,"cc","e"],["Ail en poudre",1,"cc","e"],["Huile d'olive",1,"cs","e"],["Citron",1,"pc","f"]],
 "prep":["Mélanger le poulet avec l'huile, le paprika, l'ail, sel et poivre."],
 "c":{"air":["Cuire le poulet au air fryer 12 min à 190 °C en secouant à mi-cuisson.","Cuire le riz 11 min et les haricots 10 min à l'eau bouillante.","Arroser de jus de citron au service."],
