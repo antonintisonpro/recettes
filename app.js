@@ -582,7 +582,9 @@ function tableNut(r, n) {
 function ouvrirFiche(id) {
   const r = trouver(id); if (!r) return;
   const pref = LS.get("appareil", "");
-  fiche = { r, n: LS.get("personnes", 2), mode: (r.modes || []).includes(pref) ? pref : (r.modes || [])[0], qa: [] };
+  // mode de cuisson : celui choisi dans les filtres, sinon l'appareil préféré, sinon le premier
+  const choixF = (F.sel.mode || []).find((m) => (r.modes || []).includes(m));
+  fiche = { r, n: LS.get("personnes", 2), mode: choixF || ((r.modes || []).includes(pref) ? pref : (r.modes || [])[0]), qa: [] };
   rendreFiche();
   $("#fiche").hidden = false;
   document.body.style.overflow = "hidden";
@@ -626,6 +628,7 @@ function rendreFiche() {
       <p class="credit" id="f-credit">${r.ajout ? "Ajoutée depuis un réseau social et mise au propre par l'IA : vérifie les quantités." : r.ia ? "Créée par l'IA." : ""}</p>
       <div class="f-infos">
         ${r.tps ? `<div><span>Temps</span><b>${r.tps} min</b></div>` : ""}
+        ${MODES[mode] && !r.importe ? `<div><span>Cuisson</span><b>${esc(MODES[mode].replace("Poêle / cocotte", "Poêle"))}</b></div>` : ""}
         ${x.kcal ? `<div><span>Par pers.</span><b>${x.kcal} kcal</b></div>` : ""}
         ${x.prot ? `<div><span>Protéines</span><b>${fmt(x.prot)} g</b></div>` : ""}
       </div>
@@ -645,7 +648,7 @@ function rendreFiche() {
       <button class="secondaire large" id="b-courses2">🛒 Ajouter ces ingrédients aux courses</button>
 
       <h3 class="f-h3">Préparation</h3>
-      <div class="etapes-m">${etapes.map((e, i) => `<div class="etape"><div class="etape-t"><h4>Étape ${i + 1}</h4><span class="etape-ico">${icoEtape(r, e)}</span></div><p>${esc(e)}</p></div>`).join("")}</div>
+      <div class="etapes-m">${etapes.map((e, i) => `<div class="etape ${!r.importe && i >= (r.prep || []).length ? "cuisson" + (fiche.flash ? " flash" : "") : ""}"><div class="etape-t"><h4>Étape ${i + 1}${!r.importe && i === (r.prep || []).length && MODES[mode] ? ` <span class="badge-mode">${esc(MODES[mode])}</span>` : ""}</h4><span class="etape-ico">${icoEtape(r, e)}</span></div><p>${esc(e)}</p></div>`).join("")}</div>
       <button class="principal large" id="b-suivre">▶ Cuisiner (étapes en grand, écran allumé)</button>
 
       <h3 class="f-h3">Valeurs nutritionnelles</h3>
@@ -661,6 +664,7 @@ function rendreFiche() {
       <p class="credit petit">Icônes d'ingrédients : Fluent Emoji (Microsoft, licence MIT).</p>
     </div>`;
   if (scroller) scroller.scrollTop = y;
+  fiche.flash = false;
   const ph = $("#f-photo");
   photoPour(r).then((p) => {
     if (!p || !urlOk(p.url) || !fiche || fiche.r !== r || !ph.isConnected) return ph.classList.add("sans-photo");
@@ -671,7 +675,12 @@ function rendreFiche() {
   const on = (id, f) => $$("#" + id).forEach((b) => (b.onclick = f));
   on("moins", () => { fiche.n = Math.max(1, fiche.n - 1); LS.set("personnes", fiche.n); rendreFiche(); });
   on("plus", () => { fiche.n = Math.min(20, fiche.n + 1); LS.set("personnes", fiche.n); rendreFiche(); });
-  $$(".tabs-mode button").forEach((b) => (b.onclick = () => { fiche.mode = b.dataset.m; rendreFiche(); }));
+  $$(".tabs-mode button").forEach((b) => (b.onclick = () => {
+    if (fiche.mode === b.dataset.m) return;
+    fiche.mode = b.dataset.m; fiche.flash = true; rendreFiche();
+    toast("Étapes de cuisson adaptées : " + MODES[fiche.mode]);
+    const c = $(".etape.cuisson"); if (c) c.scrollIntoView({ behavior: "smooth", block: "center" });
+  }));
   on("b-courses", () => ajouterCourses([r], n)); on("b-courses2", () => ajouterCourses([r], n));
   on("b-semaine", () => { ops([{ table: "ideas", action: "upsert", row: { id: uid(), week: cleSemaine(0), who: moi, recipe_id: nonGardee ? "" : r.id, title: r.t, note: `${n} pers.`, ts: Date.now() } }]); toast("Ajoutée aux idées de la semaine"); });
   on("b-fav", () => { basculerFav(r.id); rendreFiche(); });

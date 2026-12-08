@@ -370,3 +370,7 @@ img.reel{border-radius:12px;background:#fff;object-fit:cover}
 /* fiche : hauteur réelle de l'écran iPhone + croix hors de la zone qui défile */
 #fiche.pop .fiche-int,#pas .fiche-int{height:calc(100dvh - 10px - var(--safe-t));max-height:calc(100dvh - 10px - var(--safe-t))}
 #fiche>.fermer{position:fixed;top:calc(22px + var(--safe-t));right:16px;z-index:31;width:42px;height:42px;font-size:28px}
+.badge-mode{font-size:11px;text-transform:none;letter-spacing:0;background:var(--tomate-f);color:var(--tomate);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:2px}
+.etape.cuisson.flash{animation:flash 1.4s ease}
+@keyframes flash{0%{background:var(--tomate-f)}100%{background:transparent}}
+.f-infos b{font-size:15px}
