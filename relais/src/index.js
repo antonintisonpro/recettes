@@ -179,6 +179,36 @@ function normalizeImport(src, url) {
   };
 }
 
+// Lit une page de recette (Marmiton, 750g, CuisineAZ…) et en extrait la fiche schema.org Recipe.
+function decodeEntites(t) {
+  return String(t).replace(/&#(\d+);/g, (_, n) => String.fromCharCode(+n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+}
+async function recetteDepuisLien(lien) {
+  let url;
+  try { url = new URL(String(lien || "").trim()); } catch { throw new Error("Lien invalide"); }
+  if (!/^https?:$/.test(url.protocol)) throw new Error("Lien invalide");
+  const res = await fetch(url.toString(), {
+    headers: {
+      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1",
+      "Accept": "text/html,application/xhtml+xml", "Accept-Language": "fr-FR,fr;q=0.9",
+    },
+    redirect: "follow",
+  });
+  if (!res.ok) throw new Error(`Le site n'a pas laissé lire la page (erreur ${res.status}). Copie la recette et colle-la dans « Ajouter la description » ci-dessous`);
+  const html = (await res.text()).slice(0, 3000000);
+  const blocs = [...html.matchAll(/<script[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => safeParse(m[1].trim()));
+  const aplatir = (x) => (!x ? [] : Array.isArray(x) ? x.flatMap(aplatir) : x["@graph"] ? aplatir(x["@graph"]) : [x]);
+  const fiche = blocs.flatMap(aplatir).find((x) => /Recipe/.test(String(x && x["@type"])));
+  const rec = fiche && normalizeImport(fiche, res.url || url.toString());
+  if (!rec) throw new Error("Pas de fiche recette lisible sur cette page. Copie la recette et colle-la dans « Ajouter la description » ci-dessous");
+  rec.titre = decodeEntites(rec.titre);
+  rec.ingredients_bruts = rec.ingredients_bruts.map((x) => decodeEntites(x).replace(/\s+/g, " ").trim());
+  rec.etapes = rec.etapes.map((x) => decodeEntites(x).replace(/\s+/g, " ").trim());
+  if (rec.photo && !/^https:\/\//.test(rec.photo)) rec.photo = null;
+  return rec;
+}
+
 // ---------- Recette créée par l'IA à partir du frigo ----------
 const MODES_IA = { mc: "Monsieur Cuisine (robot cuiseur Lidl)", air: "air fryer", four: "four", poele: "poêle ou cocotte", sans: "sans cuisson" };
 
@@ -480,6 +510,12 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         if (!/^\d{4}$/.test(nouveau)) return json(req, { error: "Le code doit faire 4 chiffres" }, 400);
         await env.DB.prepare("UPDATE meta SET v=? WHERE k='pin_hash'").bind(await sha(nouveau)).run();
         return json(req, { ok: true });
+      }
+
+      if (p === "/api/import-lien" && req.method === "POST") {
+        const body = await req.json();
+        const rec = await recetteDepuisLien(body.url);
+        return json(req, { ok: true, recette: rec });
       }
 
       if (p === "/api/ajout" && req.method === "POST") {

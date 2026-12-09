@@ -1125,7 +1125,7 @@ function rendreMois() {
   const ligne = (h) => `<div class="hist"><span class="titre" data-r="${esc(h.recipe_id)}">${esc(h.title)} <span class="qui">· ${esc(h.who || "")}${h.persons ? `, ${h.persons} pers.` : ""}</span></span><span class="date">${esc((h.day || "").slice(8, 10))}/${esc((h.day || "").slice(5, 7))}</span><button class="suppr" data-del-hist="${esc(h.id)}" aria-label="Supprimer">×</button></div>`;
   $("#mois-sale").innerHTML = sale.length ? sale.map(ligne).join("") : `<p class="vide">Rien de noté. Coche ✓ sur une recette quand tu l'as faite.</p>`;
   $("#mois-sucre").innerHTML = sucre.length ? sucre.map(ligne).join("") : `<p class="vide">Rien de noté pour l'instant.</p>`;
-  $("#import-info").innerHTML = `<p>Sur une recette Marmiton (ou tout autre site de recettes) dans Safari : bouton Partager, puis le raccourci « Ajouter à Recettes ». La recette apparaît dans l'appli avec sa photo et ses ingrédients.</p><p>Adresse du relais à mettre dans le raccourci :<br><code>${esc(API("/api/import"))}</code></p>`;
+  $("#import-info").innerHTML = `<p>Sur la recette Marmiton (ou un autre site de recettes) : bouton Partager › <b>Copier</b>, puis colle le lien dans l'onglet <b>Réseaux</b> et touche « Créer la recette ». Elle arrive avec sa photo, ses ingrédients et ses étapes.</p>`;
 }
 
 // ---------- Rendu global & navigation ----------
@@ -1383,6 +1383,9 @@ async function creerReseau() {
     $("#rs-etat").textContent = "Instagram ne laisse pas lire ses vidéos : ajoute une capture d'écran de la recette (ou colle la description) ci-dessous, puis touche « Créer la recette ».";
     return;
   }
+  // Lien d'un site de recettes (Marmiton, 750g…) : le relais lit la fiche recette de la page, sans IA
+  const siteRecette = lien && !texte && !ajoutImage && /^https?:\/\//.test(lien) && !/tiktok|instagram|youtu|facebook|fb\.watch|pinterest|snapchat|threads\.net/i.test(lien);
+  if (siteRecette) return importerLien(lien);
   rsEnCours = true; const b = $("#rs-go"); b.disabled = true;
   $("#rs-etat").innerHTML = `<span class="chargement"></span>${ajoutImage ? "Lecture de la capture" : "Lecture de la vidéo"} et création de la recette… (10 à 40 secondes)`;
   $("#rs-etat").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -1395,6 +1398,19 @@ async function creerReseau() {
     $("#rs-etat").textContent = "✓ « " + recette.t + " » est ajoutée ci-dessous.";
     ouvrirFiche(recette.id);
   } catch (e) { $("#rs-etat").textContent = "Ça n'a pas marché : " + e.message; }
+  finally { rsEnCours = false; b.disabled = false; }
+}
+async function importerLien(lien) {
+  rsEnCours = true; const b = $("#rs-go"); b.disabled = true;
+  $("#rs-etat").innerHTML = `<span class="chargement"></span>Lecture de la recette…`;
+  try {
+    const { recette } = await api("/api/import-lien", { url: lien });
+    ops([{ table: "imports", action: "upsert", row: { id: recette.id, data: { ...recette }, who: moi, ts: Date.now() } }]);
+    cacheToutes = null;
+    $("#rs-lien").value = "";
+    $("#rs-etat").textContent = "✓ « " + recette.titre + " » est ajoutée ci-dessous.";
+    ouvrirFiche(recette.id);
+  } catch (e) { $("#rs-etat").textContent = "Ça n'a pas marché : " + e.message; $("#rs-plus").open = /Copie la recette/.test(e.message); }
   finally { rsEnCours = false; b.disabled = false; }
 }
 $("#rs-go").onclick = creerReseau;
