@@ -68,7 +68,7 @@ function cleIng(nom) {
   let n = norm(nom).replace(/\(.*?\)/g, " ").replace(VIDES_ING, " ").replace(/[^a-z ]/g, " ").trim().split(/\s+/).filter((w) => w && !/^(de|du|des|la|le|les|au|aux|a|en|et|d|l)$/.test(w)).slice(0, 4).map((w) => (w.length > 3 ? w.replace(/(s|x)$/, "") : w)).join("-");
   return n.slice(0, 60) || "ingredient";
 }
-const ingOk = LS.get("ingOk", {}), ingVu = new Set(), fileIng = [];
+const ingOk = LS.get("ingOk", {}), ingKo = LS.get("ingKo", {}), ingVu = new Set(), fileIng = [];
 let ingTourne = false;
 async function tournerIng() {
   if (ingTourne) return; ingTourne = true;
@@ -76,9 +76,10 @@ async function tournerIng() {
     const [k, nom] = fileIng.shift();
     try {
       let ok = (await fetch(API("/ing/" + k + ".jpg"), { method: "HEAD" })).ok;
-      if (!ok && pin && navigator.onLine) {
+      if (!ok && pin && navigator.onLine && !ingKo[k]) {
         const st = await genererImage("/api/ingphoto", { id: k, nom }, 220, 0.82);
         if (st === 429) { fileIng.length = 0; break; }
+        if (st === 422) { ingKo[k] = 1; LS.set("ingKo", ingKo); }
         ok = st === 200;
       }
       if (ok) { ingOk[k] = 1; LS.set("ingOk", ingOk); $$(`img[data-k="${k}"]`).forEach((im) => { im.src = API("/ing/" + k + ".jpg"); im.classList.add("reel"); }); }

@@ -431,7 +431,9 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         if (c && c.n >= 60) return json(req, { error: "quota du jour atteint" }, 429);
         const nom = String(b.nom || id).slice(0, 80);
         const prompt = `Minimalist studio photograph of a single grocery ingredient: "${nom}" (French name). Realistic, the raw ingredient as bought, centered, isolated on a pure white background, soft natural shadow, high detail, square. No text, no label, no brand, no plate, no hands.`;
-        const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 });
+        let out;
+        try { out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 }); }
+        catch (e) { if (/8007|NSFW/.test(String(e && e.message))) return json(req, { error: "image refusée par le filtre" }, 422); throw e; }
         if (!out || !out.image) return json(req, { error: "génération impossible" }, 502);
         return json(req, { ok: true, image: out.image });
       }
@@ -455,7 +457,9 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
         if (c && c.n >= 50) return json(req, { error: "quota du jour atteint" }, 429);
         const titre = String(b.titre || "").slice(0, 120), ing = String(b.ingredients || "").slice(0, 200);
         const prompt = `Professional food photography of the French home-cooked dish "${titre}", made with ${ing}. Served on a plate on a rustic wooden table, natural daylight, appetizing, realistic, close-up three-quarter view, shallow depth of field. No text, no people, no hands.`;
-        const out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 6 });
+        let out;
+        try { out = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 6 }); }
+        catch (e) { if (/8007|NSFW/.test(String(e && e.message))) return json(req, { error: "image refusée par le filtre" }, 422); throw e; }
         if (!out || !out.image) return json(req, { error: "génération impossible" }, 502);
         return json(req, { ok: true, image: out.image });
       }
