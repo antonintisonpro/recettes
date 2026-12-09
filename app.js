@@ -356,7 +356,8 @@ const photos = LS.get("photos", {});
 const enCours = {};
 const urlOk = (u) => /^https:\/\//.test(u || "") || /^data:image\/(jpeg|png|webp);base64,/.test(u || "");
 function photoPour(r) {
-  // Uniquement des photos créées par l'IA (plus appétissantes que les vieilles photos Wikimedia ou les captures)
+  // Recette importée d'un site (Marmiton…) : sa vraie photo. Sinon, photo créée par l'IA.
+  if (r.importe && /^https:\/\//.test(r.photo || "")) return Promise.resolve({ url: r.photo });
   return photoIA(r);
 }
 // L'IA crée une grande image : on la réduit sur le téléphone avant de la garder (photos légères)
