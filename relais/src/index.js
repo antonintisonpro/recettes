@@ -41,7 +41,16 @@ async function tablePhotos(env) {
   if (photosOk) return;
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, img TEXT NOT NULL, jour TEXT, ts INTEGER)").run();
   await env.DB.prepare("CREATE TABLE IF NOT EXISTS ingphotos (id TEXT PRIMARY KEY, img TEXT NOT NULL, jour TEXT, ts INTEGER)").run();
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS iacompte (jour TEXT, type TEXT, n INTEGER, PRIMARY KEY (jour, type))").run();
   photosOk = true;
+}
+
+// Compte chaque image demandée à l'IA (même si l'appli ne la renvoie jamais) : le plafond protège
+// vraiment les 10 000 neurones gratuits du jour et en laisse pour les questions et les imports.
+async function imageAutorisee(env, type, max) {
+  const jour = new Date().toISOString().slice(0, 10);
+  const r = await env.DB.prepare("INSERT INTO iacompte (jour,type,n) VALUES (?,?,1) ON CONFLICT(jour,type) DO UPDATE SET n=n+1 RETURNING n").bind(jour, type).first();
+  return !r || r.n <= max;
 }
 
 async function getMeta(env, k) {
@@ -431,9 +440,7 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
           await env.DB.prepare("INSERT OR REPLACE INTO ingphotos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, img, new Date().toISOString().slice(0, 10), Date.now()).run();
           return json(req, { ok: true });
         }
-        const jour = new Date().toISOString().slice(0, 10);
-        const c = await env.DB.prepare("SELECT COUNT(*) n FROM ingphotos WHERE jour=?").bind(jour).first();
-        if (c && c.n >= 60) return json(req, { error: "quota du jour atteint" }, 429);
+        if (!(await imageAutorisee(env, "ing", 40))) return json(req, { error: "quota du jour atteint" }, 429);
         const nom = String(b.nom || id).slice(0, 80);
         const prompt = `Minimalist studio photograph of a single grocery ingredient: "${nom}" (French name). Realistic, the raw ingredient as bought, centered, isolated on a pure white background, soft natural shadow, high detail, square. No text, no label, no brand, no plate, no hands.`;
         let out;
@@ -456,10 +463,8 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
           await env.DB.prepare("INSERT OR REPLACE INTO photos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, img, new Date().toISOString().slice(0, 10), Date.now()).run();
           return json(req, { ok: true });
         }
-        // garde-fou : 80 images par jour maximum pour rester dans le gratuit (~77 neurones par image, 10 000 offerts par jour)
-        const jour = new Date().toISOString().slice(0, 10);
-        const c = await env.DB.prepare("SELECT COUNT(*) n FROM photos WHERE jour=?").bind(jour).first();
-        if (c && c.n >= 80) return json(req, { error: "quota du jour atteint" }, 429);
+        // garde-fou : 50 photos de plats + 40 ingrédients par jour (~77 et ~58 neurones par image, 10 000 offerts par jour)
+        if (!(await imageAutorisee(env, "plat", 50))) return json(req, { error: "quota du jour atteint" }, 429);
         const titre = String(b.titre || "").slice(0, 120), ing = String(b.ingredients || "").slice(0, 200);
         const prompt = `Professional food photography of the French home-cooked dish "${titre}", made with ${ing}. Served on a plate on a rustic wooden table, natural daylight, appetizing, realistic, close-up three-quarter view, shallow depth of field. No text, no people, no hands.`;
         let out;
@@ -492,6 +497,9 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
       return json(req, { error: "Introuvable" }, 404);
     } catch (e) {
       console.log("ERREUR RELAIS", p, String(e && e.stack || e));
+      // Limite gratuite de l'IA atteinte (4006) ou IA momentanément saturée (3040) : pas un bug, on prévient sans remplir le journal
+      if (/\b4006\b/.test(String(e && e.message))) return json(req, { error: "L'IA gratuite a atteint sa limite du jour, réessaie demain." }, 429);
+      if (/\b3040\b/.test(String(e && e.message))) return json(req, { error: "L'IA est saturée, réessaie dans un instant." }, 503);
       if (!/Colle |La vidéo ne contient pas|Question vide/.test(String(e && e.message))) await noterErreur(env, "relais " + p, String(e && e.stack || e), req.headers.get("User-Agent"), "");
       return json(req, { error: String(e && e.message || "Erreur du relais"), detail: String(e && e.message) }, 500);
     }
