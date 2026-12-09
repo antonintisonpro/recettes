@@ -204,8 +204,17 @@ function cleAlim(nom) {
   for (const [re, k, pc] of regles) if (re.test(n)) return [k, pc];
   return [null, 0];
 }
+const CLES_NUT = ["kcal", "prot", "gluc", "sucres", "lip", "ags", "fib", "sel"];
+function poidsRecette(r) { let g = 0; for (const [nom, q, u] of r.ing || []) g += grammes(nom, q, u) || 0; return g; }
+function ajouter100(r) {
+  // Valeurs pour 100 g de plat (poids cru des ingrédients), déduites des valeurs par personne
+  if (!r.n || "c100" in r.n || !NUT) return r.n;
+  const poids = r.ing ? poidsRecette(r) : 0, f = poids > 0 ? ((r.p || 1) * 100) / poids : 0;
+  r.n.c100 = f ? Object.fromEntries(CLES_NUT.map((k) => [k, +((r.n[k] || 0) * f).toFixed(k === "kcal" ? 0 : k === "sel" ? 2 : 1)])) : null;
+  return r.n;
+}
 function nutrition(r) {
-  if (r.n) return r.n;
+  if (r.n) return ajouter100(r);
   if (!NUT || !r.ing) return null;
   const sp = {}; for (const [k, u, v] of NUT.special) sp[k + "|" + u] = v;
   const tot = [0, 0, 0, 0, 0, 0, 0, 0];
@@ -217,7 +226,7 @@ function nutrition(r) {
   const p = r.p || 1, x = tot.map((t) => t / p);
   r.n = { kcal: Math.round(x[0]), prot: +x[1].toFixed(1), gluc: +x[2].toFixed(1), sucres: +x[3].toFixed(1), lip: +x[4].toFixed(1), ags: +x[5].toFixed(1), fib: +x[6].toFixed(1), sel: +x[7].toFixed(2) };
   r.kcal = r.n.kcal; r.prot = Math.round(r.n.prot);
-  return r.n;
+  return ajouter100(r);
 }
 
 // ---------- Classement viande / accompagnement / type de plat ----------
@@ -453,12 +462,12 @@ function carteHTML(r) {
   // Présentation en lignes façon Jow : photo ronde, titre, ingrédients principaux, boutons
   const h = histo()[r.id];
   const n = r.n || {};
-  const kcal = n.kcal || r.kcal;
+  const c = n.c100;
   return `<div class="carte jm ${choisies.has(r.id) ? "choisie" : ""}" data-id="${esc(r.id)}" role="button" tabindex="0">
     <div class="photo jm-ph" data-id="${esc(r.id)}">${esc((r.t || "?")[0])}<span class="sel-coche">${choisies.has(r.id) ? "✓" : ""}</span></div>
     <div class="jm-c"><b>${esc(r.t)}</b>
       <small>${esc(r.ing ? resumeIng(r) : (r.bruts || []).slice(0, 4).join(", "))}</small>
-      <span class="jm-meta">${r.tps ? `⏱ ${r.tps} min` : ""}${kcal ? ` · 🔥 ${kcal} kcal` : ""}${n.prot ? ` · 💪 ${fmt(n.prot)} g` : ""}${r.ia ? " · IA" : ""}</span>
+      <span class="jm-meta">${r.tps ? `⏱ ${r.tps} min` : ""}${c ? ` · 🔥 ${c.kcal} kcal/100 g` : ""}${c ? ` · 💪 ${fmt(c.prot)} g` : ""}${r.ia ? " · IA" : ""}</span>
       ${h ? `<span class="jm-fait">Faite ${ilYa(h.last)}</span>` : ""}
       <div class="jm-b c-act2">
         <button class="fav ${estFav(r.id) ? "on" : ""}" data-fav="${esc(r.id)}" aria-label="Favori">${estFav(r.id) ? "♥" : "♡"} Favori</button>
@@ -573,12 +582,12 @@ function ingredientsPour(r, n) {
   return r.ing.map(([nom, q, u, rayon]) => ({ nom, qte: arrondir(q * k, u), u, rayon }));
 }
 function tableNut(r, n) {
-  const x = nutrition(r);
+  const x = (nutrition(r) || {}).c100;
   if (!x) return r.kcal ? `<p class="note">Environ ${r.kcal} kcal par personne (donnée du site d'origine).</p>` : `<p class="note">Pas de valeurs disponibles pour cette recette.</p>`;
   const L = [["Énergie", x.kcal, "kcal", 0], ["Protéines", x.prot, "g", 1], ["Glucides", x.gluc, "g", 1], ["dont sucres", x.sucres, "g", 1, 1], ["Lipides", x.lip, "g", 1], ["dont acides gras saturés", x.ags, "g", 1, 1], ["Fibres", x.fib, "g", 1], ["Sel", x.sel, "g", 2]];
-  return `<table class="nut"><thead><tr><th></th><th>par personne</th><th>pour ${n} pers.</th></tr></thead><tbody>
-    ${L.map(([lab, v, u, d, sub]) => `<tr class="${sub ? "sub" : ""}"><td>${lab}</td><td>${fmt(v, d)} ${u}</td><td>${fmt(v * n, d)} ${u}</td></tr>`).join("")}
-  </tbody></table><p class="note">Estimation calculée à partir des ingrédients (valeurs moyennes de référence). Si la recette n'indique pas d'accompagnement, il n'est pas compté.</p>`;
+  return `<table class="nut"><thead><tr><th></th><th>pour 100 g</th></tr></thead><tbody>
+    ${L.map(([lab, v, u, d, sub]) => `<tr class="${sub ? "sub" : ""}"><td>${lab}</td><td>${fmt(v, d)} ${u}</td></tr>`).join("")}
+  </tbody></table><p class="note">Estimation pour 100 g de plat, calculée à partir des ingrédients crus (valeurs moyennes de référence). Si la recette n'indique pas d'accompagnement, il n'est pas compté.</p>`;
 }
 function ouvrirFiche(id) {
   const r = trouver(id); if (!r) return;
@@ -630,8 +639,8 @@ function rendreFiche() {
       <div class="f-infos">
         ${r.tps ? `<div><span>Temps</span><b>${r.tps} min</b></div>` : ""}
         ${MODES[mode] && !r.importe ? `<div><span>Cuisson</span><b>${esc(MODES[mode].replace("Poêle / cocotte", "Poêle"))}</b></div>` : ""}
-        ${x.kcal ? `<div><span>Par pers.</span><b>${x.kcal} kcal</b></div>` : ""}
-        ${x.prot ? `<div><span>Protéines</span><b>${fmt(x.prot)} g</b></div>` : ""}
+        ${x.c100 ? `<div><span>Pour 100 g</span><b>${x.c100.kcal} kcal</b></div>` : ""}
+        ${x.c100 ? `<div><span>Protéines /100 g</span><b>${fmt(x.c100.prot)} g</b></div>` : ""}
       </div>
       <div class="f-actions">
         ${nonGardee ? `<button id="b-garder" class="on">＋<span>Garder</span></button><button id="b-autre">↻<span>${r.ajout ? "Refaire" : "Autre idée"}</span></button>`
