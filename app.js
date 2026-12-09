@@ -356,22 +356,8 @@ const photos = LS.get("photos", {});
 const enCours = {};
 const urlOk = (u) => /^https:\/\//.test(u || "") || /^data:image\/(jpeg|png|webp);base64,/.test(u || "");
 function photoPour(r) {
-  if (r.photo) return Promise.resolve({ url: r.photo, page: /^https:/.test(r.photo) ? r.source : null });
-  if (r.pf) return Promise.resolve({
-    url: "https://commons.wikimedia.org/wiki/Special:FilePath/" + encodeURIComponent(r.pf) + "?width=640",
-    page: "https://commons.wikimedia.org/wiki/File:" + encodeURIComponent(r.pf.replace(/ /g, "_")), commons: true });
-  if (!r.ia && !r.importe) return photoIA(r);
-  const cle = r.img || r.t;
-  if (photos[cle] !== undefined) return Promise.resolve(photos[cle]);
-  if (enCours[cle]) return enCours[cle];
-  const u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=3&prop=imageinfo&iiprop=url&iiurlwidth=640&gsrsearch=" + encodeURIComponent(cle + " filetype:bitmap");
-  enCours[cle] = fetch(u).then((x) => x.json()).then((j) => {
-    const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => a.index - b.index);
-    const p = pages.find((p) => p.imageinfo && /\.(jpe?g|png|webp)$/i.test(p.title));
-    const res = p ? { url: p.imageinfo[0].thumburl || p.imageinfo[0].url, page: p.imageinfo[0].descriptionurl, commons: true } : null;
-    photos[cle] = res; LS.set("photos", photos); return res;
-  }).catch(() => null);
-  return enCours[cle];
+  // Uniquement des photos créées par l'IA (plus appétissantes que les vieilles photos Wikimedia ou les captures)
+  return photoIA(r);
 }
 // L'IA crée une grande image : on la réduit sur le téléphone avant de la garder (photos légères)
 function reduire64(b64, max, q) {
@@ -398,7 +384,7 @@ function photoIA(r) {
   return (iaEnCours[r.id] = fetch(url, { method: "HEAD" }).then(async (x) => {
     if (!x.ok) {
       if (!pin || !navigator.onLine) return null;
-      if ((await genererImage("/api/photo", { id: r.id, titre: r.t, ingredients: resumeIng(r) }, 900, 0.8)) !== 200) return null;
+      if ((await genererImage("/api/photo", { id: r.id, titre: r.t, ingredients: resumeIng(r) || (r.bruts || []).slice(0, 4).join(", ") }, 900, 0.8)) !== 200) return null;
     }
     const m = LS.get("photoIA2", {}); m[r.id] = 1; LS.set("photoIA2", m);
     return { url, ia: true };

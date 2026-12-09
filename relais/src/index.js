@@ -456,10 +456,10 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
           await env.DB.prepare("INSERT OR REPLACE INTO photos (id,img,jour,ts) VALUES (?,?,?,?)").bind(id, img, new Date().toISOString().slice(0, 10), Date.now()).run();
           return json(req, { ok: true });
         }
-        // garde-fou : 50 images par jour maximum pour rester dans le gratuit
+        // garde-fou : 80 images par jour maximum pour rester dans le gratuit (~77 neurones par image, 10 000 offerts par jour)
         const jour = new Date().toISOString().slice(0, 10);
         const c = await env.DB.prepare("SELECT COUNT(*) n FROM photos WHERE jour=?").bind(jour).first();
-        if (c && c.n >= 50) return json(req, { error: "quota du jour atteint" }, 429);
+        if (c && c.n >= 80) return json(req, { error: "quota du jour atteint" }, 429);
         const titre = String(b.titre || "").slice(0, 120), ing = String(b.ingredients || "").slice(0, 200);
         const prompt = `Professional food photography of the French home-cooked dish "${titre}", made with ${ing}. Served on a plate on a rustic wooden table, natural daylight, appetizing, realistic, close-up three-quarter view, shallow depth of field. No text, no people, no hands.`;
         let out;
