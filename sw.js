@@ -1,7 +1,7 @@
 // Service worker : l'appli s'ouvre et fonctionne sans réseau (en magasin).
-const VERSION = "recettes-v43";
+const VERSION = "recettes-v44";
 const COQUILLE = [
-  "./", "./index.html", "./app.js?v=32", "./style.css?v=30", "./config.js?v=8",
+  "./", "./index.html", "./app.js?v=33", "./style.css?v=30", "./config.js?v=8",
   "./data/recettes.json", "./data/nutrition.json", "./manifest.json",
   "./icon-180.png", "./icon-192.png", "./icon-512.png",
 ];
@@ -31,7 +31,7 @@ self.addEventListener("fetch", (e) => {
   // Fichiers de l'appli : réseau d'abord (pour les mises à jour), cache si pas de réseau.
   if (url.origin === location.origin) {
     e.respondWith(
-      fetch(req).then((r) => {
+      fetch(req.mode === "navigate" ? new Request(req.url, { cache: "no-cache", credentials: "same-origin" }) : req).then((r) => {
         if (r.ok) { const copie = r.clone(); const cle = url.pathname.endsWith(".json") ? url.origin + url.pathname : req; caches.open(VERSION).then((c) => c.put(cle, copie)); }
         return r;
       }).catch(async () => {

@@ -1508,6 +1508,25 @@ function retour() {
 // ---------- Démarrage ----------
 if (!LS.get("verrouV2", false)) { LS.set("delaiVerrou", -1); LS.set("verrouV2", true); }
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+// Mise à jour automatique : sur iPhone, l'appli rouverte depuis l'arrière-plan garde l'ancienne version.
+// Au retour au premier plan, on regarde si index.html annonce un nouvel app.js et on recharge.
+const MA_VERSION = ((document.querySelector('script[src*="app.js"]') || {}).src || "").match(/v=(\d+)/)?.[1];
+let derniereVerifMaj = 0;
+async function verifierMaj() {
+  if (!MA_VERSION || Date.now() - derniereVerifMaj < 60000) return;
+  derniereVerifMaj = Date.now();
+  try {
+    const html = await fetch("./index.html?maj=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""));
+    const v = (html.match(/app\.js\?v=(\d+)/) || [])[1];
+    if (!v || v === MA_VERSION) return;
+    const occupe = !$("#pas").hidden || !$("#panneau").hidden || rsEnCours;
+    if (occupe) return;
+    try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update(); } catch {}
+    location.reload();
+  } catch {}
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifierMaj(); });
+setTimeout(verifierMaj, 3000);
 Promise.all([
   fetch("data/recettes.json?v=" + Date.now()).then((r) => r.json()),
   fetch("data/nutrition.json?v=" + Date.now()).then((r) => r.json()).catch(() => null),
