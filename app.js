@@ -583,7 +583,7 @@ function ingredientsPour(r, n) {
 }
 function tableNut(r, n) {
   const x = (nutrition(r) || {}).c100;
-  if (!x) return r.kcal ? `<p class="note">Environ ${r.kcal} kcal par personne (donnée du site d'origine).</p>` : `<p class="note">Pas de valeurs disponibles pour cette recette.</p>`;
+  if (!x) return r.kcal ? `<p class="note">Valeurs pour 100 g indisponibles pour cette recette (le site d'origine ne donne que ${r.kcal} kcal par personne).</p>` : `<p class="note">Pas de valeurs disponibles pour cette recette.</p>`;
   const L = [["Énergie", x.kcal, "kcal", 0], ["Protéines", x.prot, "g", 1], ["Glucides", x.gluc, "g", 1], ["dont sucres", x.sucres, "g", 1, 1], ["Lipides", x.lip, "g", 1], ["dont acides gras saturés", x.ags, "g", 1, 1], ["Fibres", x.fib, "g", 1], ["Sel", x.sel, "g", 2]];
   return `<table class="nut"><thead><tr><th></th><th>pour 100 g</th></tr></thead><tbody>
     ${L.map(([lab, v, u, d, sub]) => `<tr class="${sub ? "sub" : ""}"><td>${lab}</td><td>${fmt(v, d)} ${u}</td></tr>`).join("")}
@@ -1024,11 +1024,12 @@ function rendreInspi() {
   const el = $("#in-res");
   if (!inspi || !inspi.ids.length) { el.innerHTML = ""; return; }
   const l = inspi.ids.map(trouver).filter(Boolean);
-  const tot = l.reduce((s, r) => s + ((r.n && r.n.kcal) || 0), 0);
+  const c = l.map((r) => (nutrition(r) || {}).c100).filter(Boolean);
+  const moy = c.length ? Math.round(c.reduce((s, x) => s + x.kcal, 0) / c.length) : 0;
   el.innerHTML = `<h3 class="sous">Ton menu : ${l.length} repas pour ${inspi.p} pers.</h3>
     ${barreMelange(inspi, inR)}
     <div class="jm-liste">${l.map((r, i) => ligneMenu(r, i, (inspi.ns || [])[i] || inspi.p, (inspi.lock || []).includes(r.id))).join("")}</div>
-    <p class="aide">Moyenne : ${Math.round(tot / l.length)} kcal par personne et par repas.</p>
+    ${moy ? `<p class="aide">Moyenne : ${moy} kcal pour 100 g.</p>` : ""}
     <button id="in-courses" class="principal large jm-go">Créer la liste de courses</button>
     <div class="boutons deux"><button id="in-semaine" class="secondaire">📅 Mettre dans la semaine</button><button id="in-autre" class="secondaire">Tout recommencer</button></div>`;
   el.querySelectorAll(".photo").forEach((p) => io.observe(p));
