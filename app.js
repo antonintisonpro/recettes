@@ -1464,7 +1464,13 @@ async function ouvrirReglages() {
     catch { toast("Impossible de changer le code sans réseau"); }
   };
   $("#r-photos").onclick = async () => { localStorage.removeItem("photos"); try { await caches.delete("photos"); } catch {} toast("Cache des photos vidé"); };
-  $("#r-maj").onclick = async () => { try { const r = await navigator.serviceWorker.getRegistration(); if (r) await r.update(); } catch {} location.reload(); };
+  $("#r-maj").onclick = async () => {
+    const b = $("#r-maj"); b.disabled = true; b.textContent = "Recherche…";
+    const res = await verifierMaj(true);
+    if (res === "nouvelle") { b.textContent = "Nouvelle version, rechargement…"; return; }
+    b.disabled = false; b.textContent = "Rechercher une mise à jour";
+    toast(res === "a-jour" ? "L'appli est déjà à jour (version " + MA_VERSION + ")" : "Pas de réseau : réessaie plus tard");
+  };
 }
 $("#b-reglages").onclick = ouvrirReglages;
 
@@ -1512,18 +1518,20 @@ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catc
 // Au retour au premier plan, on regarde si index.html annonce un nouvel app.js et on recharge.
 const MA_VERSION = ((document.querySelector('script[src*="app.js"]') || {}).src || "").match(/v=(\d+)/)?.[1];
 let derniereVerifMaj = 0;
-async function verifierMaj() {
-  if (!MA_VERSION || Date.now() - derniereVerifMaj < 60000) return;
+// Renvoie "a-jour", "nouvelle" (et recharge) ou "erreur". force = demandé depuis les réglages.
+async function verifierMaj(force) {
+  if (!MA_VERSION || (!force && Date.now() - derniereVerifMaj < 60000)) return;
   derniereVerifMaj = Date.now();
   try {
     const html = await fetch("./index.html?maj=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.text() : ""));
     const v = (html.match(/app\.js\?v=(\d+)/) || [])[1];
-    if (!v || v === MA_VERSION) return;
-    const occupe = !$("#pas").hidden || !$("#panneau").hidden || rsEnCours;
-    if (occupe) return;
+    if (!v) return "erreur";
+    if (v === MA_VERSION) return "a-jour";
+    if (!force && (!$("#pas").hidden || !$("#panneau").hidden || rsEnCours)) return "nouvelle";
     try { const r = await navigator.serviceWorker?.getRegistration(); if (r) await r.update(); } catch {}
     location.reload();
-  } catch {}
+    return "nouvelle";
+  } catch { return "erreur"; }
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") verifierMaj(); });
 setTimeout(verifierMaj, 3000);
