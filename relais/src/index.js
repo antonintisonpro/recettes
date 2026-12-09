@@ -515,7 +515,15 @@ Ingrédients : ${(rc.ingredients || []).slice(0, 40).map(String).join(" ; ").sli
       if (p === "/api/import-lien" && req.method === "POST") {
         const body = await req.json();
         const rec = await recetteDepuisLien(body.url);
-        return json(req, { ok: true, recette: rec });
+        // Conversion par l'IA au format de l'appli (ingrédients chiffrés, appareils, calories, courses).
+        // Si l'IA n'est pas disponible (quota du jour), on garde la recette telle quelle.
+        try {
+          const texte = `${rec.titre}\nPour ${rec.portions} personne(s).\nIngrédients :\n${rec.ingredients_bruts.join("\n")}\nÉtapes :\n${rec.etapes.map((e, i) => i + 1 + ". " + e).join("\n")}`;
+          const conv = await recetteDepuisTexte(env, { texte, lien: rec.source });
+          return json(req, { ok: true, recette: { ...conv, id: rec.id, t: rec.titre.replace(/\s*:\s*la meilleure recette.*$/i, "").slice(0, 120), cat: rec.categorie, p: conv.p || rec.portions, photo: rec.photo || undefined, photoSite: !!rec.photo, source: rec.source, tags: conv.tags.filter((x) => x !== "ajoutée").concat(["importée"]) } });
+        } catch (e) {
+          return json(req, { ok: true, recette: rec, brute: true });
+        }
       }
 
       if (p === "/api/ajout" && req.method === "POST") {

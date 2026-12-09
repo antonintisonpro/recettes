@@ -357,7 +357,7 @@ const enCours = {};
 const urlOk = (u) => /^https:\/\//.test(u || "") || /^data:image\/(jpeg|png|webp);base64,/.test(u || "");
 function photoPour(r) {
   // Recette importée d'un site (Marmiton…) : sa vraie photo. Sinon, photo créée par l'IA.
-  if (r.importe && /^https:\/\//.test(r.photo || "")) return Promise.resolve({ url: r.photo });
+  if ((r.importe || r.photoSite) && /^https:\/\//.test(r.photo || "")) return Promise.resolve({ url: r.photo });
   return photoIA(r);
 }
 // L'IA crée une grande image : on la réduit sur le téléphone avant de la garder (photos légères)
@@ -1405,11 +1405,12 @@ async function importerLien(lien) {
   rsEnCours = true; const b = $("#rs-go"); b.disabled = true;
   $("#rs-etat").innerHTML = `<span class="chargement"></span>Lecture de la recette…`;
   try {
+    $("#rs-etat").innerHTML = `<span class="chargement"></span>Lecture de la recette et calcul des quantités… (10 à 30 secondes)`;
     const { recette } = await api("/api/import-lien", { url: lien });
     ops([{ table: "imports", action: "upsert", row: { id: recette.id, data: { ...recette }, who: moi, ts: Date.now() } }]);
     cacheToutes = null;
     $("#rs-lien").value = "";
-    $("#rs-etat").textContent = "✓ « " + recette.titre + " » est ajoutée ci-dessous.";
+    $("#rs-etat").textContent = "✓ « " + (recette.t || recette.titre) + " » est ajoutée aux recettes.";
     ouvrirFiche(recette.id);
   } catch (e) { $("#rs-etat").textContent = "Ça n'a pas marché : " + e.message; $("#rs-plus").open = /Copie la recette/.test(e.message); }
   finally { rsEnCours = false; b.disabled = false; }
