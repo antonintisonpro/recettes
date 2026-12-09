@@ -277,8 +277,13 @@ async function recetteDepuisTexte(env, body) {
     } catch {}
   }
   if (body.image) {
-    const lu = await texteDeCapture(env, body.image).catch(() => "");
+    let echec = null;
+    const lu = await texteDeCapture(env, body.image).catch((e) => { echec = e; return ""; });
     if (lu) texte += "\n\n[Texte lu sur la capture d'écran]\n" + lu.slice(0, 3000);
+    else {
+      await noterErreur(env, "relais /api/ajout capture", echec ? String(echec.stack || echec) : "Capture lue mais aucun texte renvoyé", "", "");
+      if (texte.replace(/https?:\/\/\S+/g, "").trim().length < 10) throw new Error("Colle la recette en texte : la capture d'écran n'a pas pu être lue" + (echec ? " (" + String(echec.message || echec).slice(0, 120) + ")" : ""));
+    }
   }
   const utile = texte.replace(/https?:\/\/\S+/g, "").trim();
   if (utile.length < 10) throw new Error(/tiktok|instagram/i.test(texte + lienBrut) ? "La vidéo ne contient pas la recette en description. Fais une capture d'écran du moment où la recette s'affiche, ou dicte-la" : "Colle ou dicte la recette, ou ajoute une capture d'écran");

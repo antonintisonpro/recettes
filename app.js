@@ -1381,7 +1381,9 @@ $("#rs-img").onchange = async (e) => {
   try {
     ajoutImage = await reduireImage(f, 1100, 0.75); ajoutPhoto = await reduireImage(f, 640, 0.7);
     $("#rs-apercu").hidden = false; $("#rs-apercu").innerHTML = `<img src="${ajoutPhoto}" alt="">`;
-  } catch { toast("Image illisible"); }
+  } catch { toast("Image illisible"); return; }
+  e.target.value = "";
+  creerReseau(); // la capture suffit : on lance la création tout de suite
 };
 let rsEnCours = false;
 async function creerReseau() {
@@ -1395,7 +1397,8 @@ async function creerReseau() {
     return;
   }
   rsEnCours = true; const b = $("#rs-go"); b.disabled = true;
-  $("#rs-etat").innerHTML = `<span class="chargement"></span>Lecture de la vidéo et création de la recette… (10 à 40 secondes)`;
+  $("#rs-etat").innerHTML = `<span class="chargement"></span>${ajoutImage ? "Lecture de la capture" : "Lecture de la vidéo"} et création de la recette… (10 à 40 secondes)`;
+  $("#rs-etat").scrollIntoView({ behavior: "smooth", block: "center" });
   try {
     const { recette } = await api("/api/ajout", { texte, lien, image: ajoutImage });
     if (ajoutPhoto) recette.photo = ajoutPhoto;
