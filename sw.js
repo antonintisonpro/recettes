@@ -1,7 +1,7 @@
 // Service worker : l'appli s'ouvre et fonctionne sans réseau (en magasin).
-const VERSION = "recettes-v51";
+const VERSION = "recettes-v52";
 const COQUILLE = [
-  "./", "./index.html", "./app.js?v=38", "./style.css?v=30", "./config.js?v=8",
+  "./", "./index.html", "./app.js?v=39", "./style.css?v=30", "./config.js?v=8",
   "./data/recettes.json", "./data/nutrition.json", "./manifest.json",
   "./icon-180.png", "./icon-192.png", "./icon-512.png",
 ];

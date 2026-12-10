@@ -76,7 +76,7 @@ async function tournerIng() {
     const [k, nom] = fileIng.shift();
     try {
       let ok = (await fetch(API("/ing/" + k + ".jpg"), { method: "HEAD" })).ok;
-      if (!ok && pin && navigator.onLine && !ingKo[k]) {
+      if (!ok && pin && navigator.onLine && !ingKo[k] && !quotaIAEpuise()) {
         const st = await genererImage("/api/ingphoto", { id: k, nom }, 220, 0.82);
         if (st === 429) { fileIng.length = 0; break; }
         if (st === 422) { ingKo[k] = 1; LS.set("ingKo", ingKo); }
@@ -368,24 +368,44 @@ function reduire64(b64, max, q) {
     im.onerror = ko; im.src = "data:image/jpeg;base64," + b64;
   });
 }
-async function genererImage(ep, corps, max, q) {
+// Quota gratuit d'IA du jour épuisé (le relais répond 429) : plus aucune demande d'image avant le lendemain
+// (le quota de Cloudflare repart à minuit UTC), au lieu de redemander à chaque vignette affichée.
+const jourUTC = () => new Date().toISOString().slice(0, 10);
+const quotaIAEpuise = () => LS.get("iaQuota", "") === jourUTC();
+let fileImages = Promise.resolve();
+function genererImage(ep, corps, max, q) {
+  // Une seule génération à la fois : dès qu'un 429 arrive, les suivantes s'arrêtent sans appeler le relais
+  const t = fileImages.then(() => genererImage1(ep, corps, max, q)).catch(() => 500);
+  fileImages = t.then(() => {}, () => {});
+  return t;
+}
+async function genererImage1(ep, corps, max, q) {
+  if (quotaIAEpuise()) return 429;
   const post = (b) => fetch(API(ep), { method: "POST", headers: { "Content-Type": "application/json", "X-Pin": pin }, body: JSON.stringify(b) });
-  const r = await post(corps); if (!r.ok) return r.status;
+  const r = await post(corps);
+  if (r.status === 429) { LS.set("iaQuota", jourUTC()); return 429; }
+  if (!r.ok) return r.status;
   const j = await r.json(); if (j.deja) return 200;
   if (!j.image) return 500;
-  const petit = await reduire64(j.image, max, q);
-  return (await post({ id: corps.id, image: petit })).status;
+  // Le relais refuse les images de plus de 400 000 caractères : on recompresse si besoin pour ne pas perdre l'image créée
+  let petit = await reduire64(j.image, max, q);
+  if (petit.length > 380000) petit = await reduire64(j.image, Math.round(max * 0.8), 0.7);
+  const st = (await post({ id: corps.id, image: petit })).status;
+  if (st !== 200) signaler("photo IA non enregistrée " + ep + " " + st, true);
+  return st;
 }
 // Pas de vraie photo vérifiée : photo du plat créée par l'IA (une seule fois, puis gardée par le relais)
-const iaEnCours = {};
+const iaEnCours = {}, photoKo = LS.get("photoKo", {});
 function photoIA(r) {
   const url = API("/photo/" + r.id + ".jpg");
   if (LS.get("photoIA2", {})[r.id]) return Promise.resolve({ url });
   if (iaEnCours[r.id]) return iaEnCours[r.id];
   return (iaEnCours[r.id] = fetch(url, { method: "HEAD" }).then(async (x) => {
     if (!x.ok) {
-      if (!pin || !navigator.onLine) return null;
-      if ((await genererImage("/api/photo", { id: r.id, titre: r.t, ingredients: resumeIng(r) || (r.bruts || []).slice(0, 4).join(", ") }, 900, 0.8)) !== 200) return null;
+      if (!pin || !navigator.onLine || quotaIAEpuise() || photoKo[r.id]) return null;
+      const st = await genererImage("/api/photo", { id: r.id, titre: r.t, ingredients: resumeIng(r) || (r.bruts || []).slice(0, 4).join(", ") }, 900, 0.8);
+      if (st === 422) { photoKo[r.id] = 1; LS.set("photoKo", photoKo); }
+      if (st !== 200) return null;
     }
     const m = LS.get("photoIA2", {}); m[r.id] = 1; LS.set("photoIA2", m);
     return { url, ia: true };
