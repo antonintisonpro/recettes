@@ -233,7 +233,7 @@ Unités autorisées : g, ml, pc, cs, cc, gousse, tranche, pincée. Rayons : f (f
 Les quantités sont pour ${p} personne(s). Pas de poisson cuit.`;
   const usr = `Ce que j'ai : ${frigo}
 Type : ${cat}. Appareil de cuisson : ${MODES_IA[mode]}.${mode === "mc" ? " Écris les étapes au format Monsieur Cuisine : « durée / température / sens inverse / vitesse »." : ""}${envies ? " Envies : " + envies + "." : ""}`;
-  const modeles = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"];
+  const modeles = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"];
   let r = null, derniere = null;
   for (const m of modeles) {
     try {
@@ -331,7 +331,7 @@ Garde les ingrédients et quantités indiqués ; si une quantité manque, mets u
 Réponds UNIQUEMENT avec un objet JSON valide :
 {"t":"titre","cat":"sale ou sucre","p":nombre_de_portions,"tps":minutes,"tags":["mot"],"img":"nom du plat en anglais","ing":[["Nom",quantité_nombre,"unité","rayon"]],"prep":["étape commune"],"c":{"four":["étape"]}}
 Unités : g, ml, pc, cs, cc, gousse, tranche, pincée. Rayons : f, v, c, e, s, b.`;
-  const modeles = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct"];
+  const modeles = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/meta/llama-3.1-8b-instruct-fast"];
   let r = null, derniere = null;
   for (const m of modeles) {
     try {
