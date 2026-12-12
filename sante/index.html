@@ -166,7 +166,7 @@ h3.sec{font-size:19px;margin:22px 0 10px}
 <section data-v="set">
   <div class="bar"><h2>Famille et réglages</h2><button data-go="home">Retour</button></div>
   <h3 class="sec" style="margin-top:0">Personnes suivies</h3>
-  <p class="mut">Chaque personne a ses propres rendez-vous, papiers et relances. Pour un enfant, indique sa date de naissance : le carnet (vaccins et examens obligatoires) se calcule tout seul. « Partagé » range ses données dans l'espace famille, visible par les personnes que tu invites sur cette appli en tant que contributeur.</p>
+  <p class="mut">Chaque personne a ses propres rendez-vous, papiers et relances. Pour un enfant, indique sa date de naissance : le carnet (vaccins et examens obligatoires) se calcule tout seul. Par défaut, tout est commun à la famille : chaque compte voit et modifie les mêmes données. Décoche « Visible par toute la famille » pour garder un profil privé (seul le compte qui l'a créé le verra).</p>
   <div id="pplL" class="list"></div>
   <button id="addP" style="margin-top:10px">+ Personne</button>
   <h3 class="sec">Rythmes de suivi</h3>
@@ -176,7 +176,7 @@ h3.sec{font-size:19px;margin:22px 0 10px}
   <p class="mut" id="setMsg"></p>
   <h3 class="sec">Mon compte</h3>
   <p class="mut" id="acc"></p>
-  <div class="acts"><button id="invBtn">Inviter un proche</button><button id="pinBtn">Changer mon code</button><button id="outBtn" style="color:var(--acc)">Se déconnecter</button></div>
+  <div class="acts"><button id="fidBtn" class="pri">Activer Face ID</button><button id="invBtn">Inviter un proche</button><button id="pinBtn">Changer mon code</button><button id="outBtn" style="color:var(--acc)">Se déconnecter</button></div>
   <div id="invOut" class="todo" style="display:none;margin-top:12px"></div>
   <p class="mut" style="margin-top:14px">Lecture des documents : <span id="moteur">IA du relais</span>.</p>
 </section>
@@ -229,6 +229,21 @@ nav button.on{color:var(--acc)}
 #login .lnk{background:none;border:0;color:#fff;text-decoration:underline;padding:0;min-height:44px;font-weight:600;margin-top:10px}
 #lmsg{min-height:24px;margin-top:12px;font-weight:600;color:#ffd2ce}
 </style>
+<style>
+#lock{position:fixed;inset:0;z-index:31;background:var(--blueBg);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+#lock.on{display:flex}
+#lock svg.fid{width:84px;height:84px;stroke:#fff;fill:none;stroke-width:1.6;stroke-linecap:round}
+#lock .pri{min-height:54px;font-size:17px;padding:0 26px}
+#lock .lnk{background:none;border:0;color:#fff;text-decoration:underline;font-weight:600}
+#lockMsg{min-height:22px;color:#ffd2ce;font-weight:600}
+</style>
+<div id="lock">
+  <svg class="fid" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 15V9a3 3 0 0 1 3-3h6M33 6h6a3 3 0 0 1 3 3v6M42 33v6a3 3 0 0 1-3 3h-6M15 42H9a3 3 0 0 1-3-3v-6M17 18v3M31 18v3M24 18v9h-2M18 32c3.5 3 8.5 3 12 0"/></svg>
+  <h2 style="font-size:28px">Ma santé est verrouillée</h2>
+  <button class="pri" id="unlock">Déverrouiller avec Face ID</button>
+  <button class="lnk" id="useCode">Utiliser mon code</button>
+  <div id="lockMsg"></div>
+</div>
 <div id="login"><div class="box">
   <h1><svg class="cross" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#ff5a4e"/><path d="M14 7h8v7h7v8h-7v7h-8v-7H7v-8h7z" fill="#fff"/></svg>Ma santé</h1>
   <p id="lintro">Connexion au relais…</p>
@@ -264,7 +279,8 @@ const DEF_SPECS=[
  {name:'Dentiste',m:12,lead:6,for:'tous'},{name:'Ophtalmologue',m:24,lead:6,for:'adulte'},{name:'Médecin généraliste',m:12,lead:1,for:'adulte'},
  {name:'Prise de sang',m:12,lead:1,for:'adulte'},{name:'Dermatologue',m:24,lead:4,for:'adulte'},{name:'Gynécologue',m:0,lead:0,for:'adulte'},
  {name:'Kinésithérapeute',m:0,lead:0,for:'tous'},{name:'Pédiatre',m:0,lead:0,for:'enfant'},{name:'Autre',m:0,lead:0,for:'tous'}];
-const DEF_PEOPLE=[{name:'Moi',type:'adulte'},{name:'Léa',type:'adulte'},{name:'Bébé',type:'enfant',birth:'',shared:false}];
+const DEF_PEOPLE=[{name:'Bébé',type:'enfant',birth:'',shared:true}];
+const ME=()=>(typeof me!=='undefined'&&me)?me.name:ME();
 const CATS=['Généraliste','Dentiste','Ophtalmo / lunettes','Pharmacie','Kiné','Pédiatre','Spécialiste','Laboratoire','Autre'];
 const KIND={rdv:'Rendez-vous',ordo:'Ordonnance',fact:'Facture',ana:'Résultats d\'analyse',carte:'Carte',trt:'Traitement',vac:'Vaccin',vue:'Lunettes / lentilles',fiche:'Fiche urgence'};
 const VACS=['DTP (diphtérie, tétanos, polio)','dTcaP (avec coqueluche)','Grippe','Covid-19','Hépatite B','ROR','HPV','Méningocoque','Zona','Autre'];
@@ -290,7 +306,12 @@ let priv=[],shar=[],items=[],specs=DEF_SPECS.map(x=>({...x})),people=DEF_PEOPLE.
 let db=null,assets=null,sample=null,dl=true,base='me',loaded=false,shLoaded=false;
 const RELAIS='https://recettes-relais.antonintisonpro.workers.dev/sante';
 const LSg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSs=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
-let tok=LSg('sante_tok')||'',me=null,famille=[],premier=true;
+const lockOn=()=>LSg('sante_fid')!=null;
+const SSg=k=>{try{return sessionStorage.getItem(k)}catch(e){return null}},SSs=(k,v)=>{try{v==null?sessionStorage.removeItem(k):sessionStorage.setItem(k,v)}catch(e){}};
+let tok=(lockOn()?SSg('sante_tok'):LSg('sante_tok'))||'',me=null,famille=[],premier=true,lastRev=-1;
+function setTok(t){tok=t||'';if(lockOn()){SSs('sante_tok',tok||null);LSs('sante_tok',null)}else LSs('sante_tok',tok||null)}
+const b64u=buf=>btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const deB64u=s=>Uint8Array.from(atob(String(s).replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((String(s).length+3)%4)),c=>c.charCodeAt(0));
 const furl=id=>RELAIS+'/fichiers/'+encodeURIComponent(id)+'?t='+tok;
 async function api(path,opt={}){
  const r=await fetch(RELAIS+path,{...opt,headers:{...(opt.headers||{}),...(tok?{Authorization:'Bearer '+tok}:{})}});
@@ -311,10 +332,10 @@ let cur='Tous',rdvFilter='À venir',docFilter='Tout',sub='Analyses',yr=String(ne
 const persons=()=>{const n=people.map(p=>p.name);for(const i of items)if(i.who&&!n.includes(i.who))n.push(i.who);return n};
 const cDoc=n=>items.find(i=>i.kind==='carnet'&&i.who===n);
 const pOf=n=>{const p=people.find(p=>p.name===n);if(p)return p;const c=cDoc(n);return c?{name:n,type:'enfant',birth:c.birth||'',shared:c._loc==='shared'}:{name:n,type:'adulte'}};
-const isSh=w=>!!pOf(w).shared||shar.some(i=>i.who===w);
-const vis=i=>cur==='Tous'||(i.who||'Moi')===cur;
+const isSh=w=>!!pOf(w).shared;
+const vis=i=>cur==='Tous'||(i.who||ME())===cur;
 const V=k=>items.filter(i=>i.kind===k&&vis(i));
-const whoTag=i=>cur==='Tous'&&persons().length>1?(i.who||'Moi'):'';
+const whoTag=i=>cur==='Tous'&&persons().length>1?(i.who||ME()):'';
 
 /* ---------- navigation ---------- */
 let view='home';
@@ -348,7 +369,7 @@ function relances(){
  const t=today(),out=[];
  for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;const ty=pOf(w).type;
   for(const s of specs){if(!(s.m>0))continue;const fr=s.for||'adulte';if(fr!=='tous'&&fr!==ty)continue;
-   const r=items.filter(i=>i.kind==='rdv'&&i.spec===s.name&&i.date&&(i.who||'Moi')===w).sort((a,b)=>a.date<b.date?1:-1);
+   const r=items.filter(i=>i.kind==='rdv'&&i.spec===s.name&&i.date&&(i.who||ME())===w).sort((a,b)=>a.date<b.date?1:-1);
    if(!r.length){out.push({w,s,state:'none'});continue}
    const last=r[0],due=addM(last.date,s.m),rem=addM(due,-s.lead);
    out.push({w,s,last,due,rem,state:last.date>=t?'booked':rem<=t?'hot':'wait'});
@@ -453,8 +474,8 @@ function renderSub(){
  if(sub==='Traitements'){const L=V('trt').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const on=L.filter(i=>!i.end||i.end>=t),off=L.filter(i=>i.end&&i.end<t);
   return `<div class="bar"><h2>Traitements</h2><button class="pri" data-add="trt">+ Traitement</button></div><div class="list">${on.map(rowHTML).join('')||empty('Aucun traitement en cours.')}</div>${off.length?`<h3 class="sec">Terminés</h3><div class="list">${off.map(rowHTML).join('')}</div>`:''}`}
  if(sub==='Vaccins')return `<div class="bar"><h2>Vaccins</h2><button class="pri" data-add="vac">+ Vaccin</button></div><p class="mut" style="margin-top:-6px">Adultes : rappel DTP à 25, 45 et 65 ans, puis tous les 10 ans. Grippe et Covid-19 chaque année selon l'âge et la situation. Les vaccins des enfants sont dans « Carnet enfant ».</p><div class="list">${V('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Note tes derniers vaccins (regarde ton carnet de vaccination ou Mon espace santé).')}</div>`;
- if(sub==='Lunettes'){const L=V('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const W=[...new Set(L.map(i=>i.who||'Moi'))];
-  return `<div class="bar"><h2>Lunettes et lentilles</h2><button class="pri" data-add="vue">+ Correction</button></div>${W.map(w=>{const v=L.find(i=>(i.who||'Moi')===w);return `<div class="todo"><h3 style="font-size:19px;margin-bottom:8px">${esc(w)} <span class="mut">· ${esc(nice(v.date))}</span></h3>${vueGrid(v)}${v.until?`<p class="mut">Ordonnance valable jusqu'au ${esc(nice(v.until))}</p>`:''}</div>`}).join('')}<div class="list">${L.map(rowHTML).join('')||empty('Note ta correction actuelle (elle est sur ton ordonnance de lunettes).')}</div>`}
+ if(sub==='Lunettes'){const L=V('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const W=[...new Set(L.map(i=>i.who||ME()))];
+  return `<div class="bar"><h2>Lunettes et lentilles</h2><button class="pri" data-add="vue">+ Correction</button></div>${W.map(w=>{const v=L.find(i=>(i.who||ME())===w);return `<div class="todo"><h3 style="font-size:19px;margin-bottom:8px">${esc(w)} <span class="mut">· ${esc(nice(v.date))}</span></h3>${vueGrid(v)}${v.until?`<p class="mut">Ordonnance valable jusqu'au ${esc(nice(v.until))}</p>`:''}</div>`}).join('')}<div class="list">${L.map(rowHTML).join('')||empty('Note ta correction actuelle (elle est sur ton ordonnance de lunettes).')}</div>`}
  if(sub==='Carnet enfant'){return persons().filter(w=>pOf(w).type==='enfant'&&(cur==='Tous'||cur===w)).map(w=>{const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(!p.birth)return `<div class="todo"><h3 style="font-size:20px">${esc(w)}</h3><p>Indique sa date de naissance dans « Famille et réglages » pour calculer son carnet.</p><button data-go="set">Ouvrir les réglages</button></div>`;
   const C=carnetFor(w);return `<div class="bar"><h2>Carnet de ${esc(w)}</h2><button class="sm" data-ckall="${esc(w)}">Tout cocher jusqu'à aujourd'hui</button></div><p class="mut" style="margin-top:-6px">Vaccins obligatoires et examens de santé selon le calendrier officiel 2026. Touche le rond pour cocher.</p>${C.map(c=>`<div class="cal"><button class="dot ${c.done?'done':c.due<t?'late':''}" data-ck="${esc(c.k)}" data-w="${esc(w)}" aria-label="Cocher ${esc(c.l)}" style="min-height:28px;padding:0">${c.done?'✓':''}</button><div><b>${esc(c.l)}</b> <span class="pill">${c.ty==='va'?'Vaccin':'Examen'}</span><div class="mut">${esc([c.s,c.done?'Fait le '+nice(c.done):'Prévu le '+nice(c.due)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}`}).join('')}
  return '';
@@ -485,7 +506,7 @@ function paint(){const svg=$('#chart');if(!svg)return;const W=svg.clientWidth||3
 const fld=(k,l,v,type='text',extra='')=>`<div class="f"><label for="x_${k}">${l}</label><input id="x_${k}" name="${k}" type="${type}" value="${esc(v)}" ${extra}></div>`;
 const sel=(k,l,v,opts)=>`<div class="f"><label for="x_${k}">${l}</label><select id="x_${k}" name="${k}">${opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('')}</select></div>`;
 const area=(k,l,v,r=3)=>`<div class="f"><label for="x_${k}">${l}</label><textarea id="x_${k}" name="${k}" rows="${r}">${esc(v)}</textarea></div>`;
-const who=v=>sel('who','Pour qui',v||(cur!=='Tous'?cur:'Moi'),persons());
+const who=v=>sel('who','Pour qui',v||(cur!=='Tous'?cur:ME()),persons());
 let pending=[];
 const filesBox=(ai)=>`<div class="f"><label>Fichiers (photo ou PDF)</label><div class="files" id="fbox"></div><input type="file" id="fin" accept="image/*,application/pdf" multiple style="min-height:auto;border:0;padding:6px 0">${ai&&sample?'<button type="button" id="fillAi">Remplir automatiquement depuis le fichier</button>':''}<div class="mut" id="fmsg"></div></div>`;
 function drawFiles(){const b=$('#fbox');if(!b)return;b.innerHTML=pending.map((f,k)=>`<span class="file">${/^image/.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:''}<a href="${esc(furl(f.id))}" target="_blank" rel="noopener">${esc(f.name)}</a><button type="button" data-rm="${k}" aria-label="Retirer">✕</button></span>`).join('');
@@ -567,10 +588,10 @@ async function dlIcs(name,ev){
 function icsRdv(i){const d=i.date.replace(/-/g,'');let ev;
  if(i.time){const[h,m]=i.time.split(':').map(Number);const e=pd(i.date);e.setHours(h+1,m);ev=['DTSTART:'+d+'T'+pad(h)+pad(m)+'00','DTEND:'+fd(e).replace(/-/g,'')+'T'+pad(e.getHours())+pad(e.getMinutes())+'00']}
  else ev=['DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+addD(i.date,1).replace(/-/g,'')];
- ev.push('SUMMARY:'+icsEsc('RDV '+i.spec+(i.title?' – '+i.title:'')+(i.who&&i.who!=='Moi'?' ('+i.who+')':'')),'LOCATION:'+icsEsc(i.lieu),'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Rappel RDV','END:VALARM');
+ ev.push('SUMMARY:'+icsEsc('RDV '+i.spec+(i.title?' – '+i.title:'')+(i.who&&i.who!==ME()?' ('+i.who+')':'')),'LOCATION:'+icsEsc(i.lieu),'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Rappel RDV','END:VALARM');
  dlIcs('rdv-'+slug(i.spec),ev)}
 function icsRel(name,w){const r=relances().find(x=>x.s.name===name&&x.w===w);if(!r||!r.rem)return;
- dlIcs('relance-'+slug(name),['DTSTART;VALUE=DATE:'+r.rem.replace(/-/g,''),'DTEND;VALUE=DATE:'+addD(r.rem,1).replace(/-/g,''),'SUMMARY:'+icsEsc('Prendre RDV '+name+(w!=='Moi'?' ('+w+')':'')),'DESCRIPTION:'+icsEsc('Contrôle à prévoir vers le '+nice(r.due)),'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:Prendre RDV','END:VALARM'])}
+ dlIcs('relance-'+slug(name),['DTSTART;VALUE=DATE:'+r.rem.replace(/-/g,''),'DTEND;VALUE=DATE:'+addD(r.rem,1).replace(/-/g,''),'SUMMARY:'+icsEsc('Prendre RDV '+name+(w!==ME()?' ('+w+')':'')),'DESCRIPTION:'+icsEsc('Contrôle à prévoir vers le '+nice(r.due)),'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:Prendre RDV','END:VALARM'])}
 
 /* ---------- Claude : lecture de documents ---------- */
 let pdfjs=null;
@@ -606,7 +627,7 @@ scanIn.onchange=async()=>{const f=scanIn.files[0];scanIn.value='';if(!f)return;
   $('#scMsg').textContent='L’IA lit le document…';const r=await readDoc([file]);
   const kind={ordonnance:'ordo',facture:'fact',analyse:'ana','rendez-vous':'rdv',lunettes:'vue'}[r.type]||'ordo';
   const o=mapScan(r,kind);if(kind==='rdv'&&!o.date)o.date=today();if(kind==='fact')o.rb=(r.secu||r.mutuelle)?'recu':'attente';
-  openForm(kind,{...o,files:[file],who:cur!=='Tous'?cur:'Moi',_scan:1})}
+  openForm(kind,{...o,files:[file],who:cur!=='Tous'?cur:ME(),_scan:1})}
  catch(e){const m=$('#scMsg');if(m)m.textContent=errMsg(e)+' Tu peux remplir le formulaire à la main.';setTimeout(()=>{if($('#scMsg'))openForm('ordo',{})},1800)}};
 
 async function explain(i){
@@ -615,7 +636,7 @@ async function explain(i){
   const imgs=await toImages(i.files||[],6);
   if(!imgs.length&&!i.vals){msg.textContent='Ajoute une photo, un PDF ou tape les valeurs avant de demander une explication.';btn.disabled=false;return}
   msg.textContent='L’IA analyse tes résultats, ça peut prendre une minute…';
-  const prev=V('ana').filter(a=>a.id!==i.id&&a.date<i.date&&(a.who||'Moi')===(i.who||'Moi')&&(a.values||[]).length).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const prev=V('ana').filter(a=>a.id!==i.id&&a.date<i.date&&(a.who||ME())===(i.who||ME())&&(a.values||[]).length).sort((a,b)=>b.date.localeCompare(a.date))[0];
   const r=await askJSON(`Tu expliques des résultats d'analyse biologique à un adulte non médecin, en français simple.
 Analyse : ${i.title||'Prise de sang'} du ${nice(i.date)}${i.lab?', laboratoire '+i.lab:''}.
 ${i.vals?'Valeurs saisies :\n'+i.vals+'\n':''}${imgs.length?'Les images jointes sont les pages du compte rendu.\n':''}${prev?'Résultats précédents ('+nice(prev.date)+') pour comparer : '+JSON.stringify(prev.values.map(v=>[v.n,v.v,v.u]))+'\n':''}
@@ -630,7 +651,7 @@ Ne reprends que les valeurs visibles, n'en invente aucune. min et max sont les b
  if($('#aiGo'))$('#aiGo').disabled=false}
 
 /* ---------- dossier PDF ---------- */
-$('#pdfBtn').onclick=()=>{open(`<h2>Dossier PDF</h2><p class="mut">Un résumé à envoyer à un nouveau médecin : fiche urgence, traitements, vaccins, lunettes, dernières analyses, rendez-vous et ordonnances.</p><form id="pf">${sel('who','Pour qui',cur!=='Tous'?cur:'Moi',persons())}<div class="acts"><button class="pri">Créer le PDF</button><button type="button" id="pc">Annuler</button></div><p class="mut" id="pm"></p></form>`);
+$('#pdfBtn').onclick=()=>{open(`<h2>Dossier PDF</h2><p class="mut">Un résumé à envoyer à un nouveau médecin : fiche urgence, traitements, vaccins, lunettes, dernières analyses, rendez-vous et ordonnances.</p><form id="pf">${sel('who','Pour qui',cur!=='Tous'?cur:ME(),persons())}<div class="acts"><button class="pri">Créer le PDF</button><button type="button" id="pc">Annuler</button></div><p class="mut" id="pm"></p></form>`);
  $('#pc').onclick=close;$('#pf').onsubmit=async e=>{e.preventDefault();const w=e.target.elements.who.value;$('#pm').textContent='Création…';
   try{await makePdf(w);$('#pm').textContent='PDF prêt.'}catch(err){$('#pm').textContent=dl?'Création impossible pour le moment.':'Le téléchargement n\'est pas disponible ici.'}}};
 async function makePdf(w){
@@ -640,7 +661,7 @@ async function makePdf(w){
  const line=(s,sz=10,b=false,c=[16,34,59])=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(...c);for(const l of doc.splitTextToSize(clean(s),180)){if(y>282){doc.addPage();y=18}doc.text(l,15,y);y+=sz*.45}};
  const H=s=>{y+=4;line(s,13,true,[200,38,27]);y+=1};
  line('Dossier médical - '+w,20,true);line('Édité le '+nice(t),10,false,[86,106,133]);
- const of=k=>items.filter(i=>i.kind===k&&(i.who||'Moi')===w);
+ const of=k=>items.filter(i=>i.kind===k&&(i.who||ME())===w);
  const f=items.find(i=>i.kind==='fiche'&&i.who===w)||{};
  H('Informations essentielles');[['Groupe sanguin',f.blood],['Allergies',f.allergies],['Antécédents',f.hist],['Médecin traitant',[f.doc,f.docTel].filter(Boolean).join(' - ')],['Personnes à prévenir',f.contacts]].forEach(([a,b])=>line(a+' : '+(b||'non renseigné')));
  H('Traitements en cours');const tr=of('trt').filter(i=>!i.end||i.end>=t);tr.length?tr.forEach(i=>line('- '+i.title+(i.poso?' : '+i.poso:'')+(i.date?' (depuis le '+nice(i.date)+')':''))):line('Aucun');
@@ -659,7 +680,7 @@ let eP=[],eS=[];
 const inp='min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);width:100%';
 function renderSet(){eP=people.map(x=>({...x}));eS=specs.map(x=>({...x}));drawSet()}
 function drawSet(){
- $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row2"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Partagé avec la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
+ $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row2"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Visible par toute la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
  $('#setL').innerHTML=eS.map((s,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div style="display:grid;gap:8px"><input aria-label="Spécialité" data-sk="${k}" data-f="name" value="${esc(s.name)}" style="${inp}"><div class="row3"><label class="mut">Tous les (mois)<input type="number" min="0" data-sk="${k}" data-f="m" value="${esc(s.m)}" style="${inp}"></label><label class="mut">Relance (mois avant)<input type="number" min="0" data-sk="${k}" data-f="lead" value="${esc(s.lead)}" style="${inp}"></label><label class="mut">Pour<select data-sk="${k}" data-f="for" style="${inp}">${[['tous','Tous'],['adulte','Adultes'],['enfant','Enfants']].map(([v,l])=>`<option value="${v}" ${(s.for||'adulte')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><button data-sx="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
  document.querySelectorAll('[data-pk]').forEach(x=>x.oninput=x.onchange=()=>{eP[+x.dataset.pk][x.dataset.f]=x.type==='checkbox'?x.checked:x.value});
  document.querySelectorAll('[data-sk]').forEach(x=>x.oninput=x.onchange=()=>{const f=x.dataset.f;eS[+x.dataset.sk][f]=f==='m'||f==='lead'?Number(x.value)||0:x.value});
@@ -671,7 +692,7 @@ $('#saveSet').onclick=async()=>{
  const P=eP.filter(p=>p.name.trim()).map(p=>({...p,name:p.name.trim()})),S=eS.filter(s=>s.name.trim());
  if(!db){$('#setMsg').textContent='Connecte-toi d\'abord.';return}
  $('#setMsg').textContent='Enregistrement…';
- try{await jput('/items/me/settings',{kind:'settings',specs:S,people:P});people=P;specs=S;
+ try{await saveSettings(P,S);people=P;specs=S;
   const mv=items.filter(i=>i._loc&&i._loc!==(isSh(i.who)?'shared':base));for(const i of mv)await save({...i});
   for(const p of P)if(p.type==='enfant'&&p.birth){const c=carnetDoc(p.name);if(c.birth!==p.birth){c.birth=p.birth;await save(c)}}
   $('#setMsg').textContent='';go('home')}catch(e){$('#setMsg').textContent='Enregistrement impossible pour le moment.'}};
@@ -690,21 +711,53 @@ const merge=()=>{items=[...priv,...shar];render()};
 /* ---------- chargement et connexion ---------- */
 let lmode='login',polling=null;
 async function load(){
- try{const r=await api('/items');const arr=[],sh=[];let st=null;
-  for(const v of r.items){if(v._loc==='me'&&v.id==='settings'){st=v;continue}(v._loc==='shared'?sh:arr).push(v)}
-  if(st){if((st.specs||[]).length)specs=st.specs.map(x=>({...x}));if((st.people||[]).length)people=st.people.map(x=>({...x}))}
-  priv=arr;shar=sh;loaded=true;$('#status').textContent='Connecté : '+me.name+'. Tes données sont privées, sauf les personnes partagées.';merge();
+ try{const r=await api('/items');const arr=[],sh=[];let st=null,stp=null;
+  for(const v of r.items){if(v.id==='settings'){if(v._loc==='shared')st=v;else stp=v;continue}(v._loc==='shared'?sh:arr).push(v)}
+  st=st||stp;
+  people=(st&&(st.people||[]).length)?st.people.map(x=>({...x})):defPeople();
+  if(st&&(st.specs||[]).length)specs=st.specs.map(x=>({...x}));
+  priv=arr;shar=sh;loaded=true;
+  if(!people.some(x=>x.name===me.name)){people.unshift({name:me.name,type:'adulte',shared:true});if(st)saveSettings(people,specs)}
+  $('#status').textContent='Connecté : '+me.name+' · dossier famille à jour';merge();
  }catch(e){if(tok)$('#status').textContent=navigator.onLine===false?'Hors ligne : reconnecte-toi à internet pour voir tes données.':'Impossible de joindre le relais pour le moment.'}}
+function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',shared:true})),{name:'Bébé',type:'enfant',birth:'',shared:true}]}
+const saveSettings=(P,S)=>jput('/items/shared/settings',{kind:'settings',specs:S,people:P});
+async function sync(){if(!db||document.visibilityState!=='visible'||$('#sheet').classList.contains('on'))return;
+ try{const r=await api('/rev');if(r.rev!==lastRev){const first=lastRev<0;lastRev=r.rev;if(!first)load()}}catch(e){}}
 async function start(){
- try{const m=await api('/moi');me=m.me;famille=m.famille;premier=m.premier}catch(e){if(!tok)return showLogin();$('#status').textContent='Impossible de joindre le relais pour le moment.';setTimeout(start,15000);return}
- if(!premier){const autres=famille.filter(n=>n!==me.name);people=[{name:'Moi',type:'adulte'},...autres.map(n=>({name:n,type:'adulte'})),{name:'Bébé',type:'enfant',birth:'',shared:true}]}
- db=assets=sample=true;$('#login').classList.remove('on');
- $('#acc').textContent='Connecté en tant que '+me.name+'. Famille inscrite : '+famille.join(', ')+'.';
+ try{const m=await api('/moi');me=m.me;famille=m.famille;premier=m.premier}catch(e){if(!tok)return lockOn()?showLock():showLogin();$('#status').textContent='Impossible de joindre le relais pour le moment.';setTimeout(start,15000);return}
+ db=assets=sample=true;$('#login').classList.remove('on');$('#lock').classList.remove('on');
+ $('#acc').textContent='Connecté en tant que '+me.name+'. Comptes de la famille : '+famille.join(', ')+'.';
  const mo=LSg('sante_moteur');if(mo)$('#moteur').textContent=mo==='claude'?'Claude':'IA gratuite Cloudflare';
- await load();clearInterval(polling);polling=setInterval(()=>{if(document.visibilityState==='visible'&&!$('#sheet').classList.contains('on'))load()},60000);
+ fidLabel();lastRev=-1;await sync();await load();clearInterval(polling);polling=setInterval(sync,8000);
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db&&!$('#sheet').classList.contains('on'))load()});
-function logout(){tok='';LSs('sante_tok',null);db=assets=sample=null;priv=[];shar=[];items=[];clearInterval(polling);render();showLogin()}
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
+ if(lockOn()&&db&&hiddenAt&&Date.now()-hiddenAt>120000){relock();return}
+ if(db&&!$('#sheet').classList.contains('on'))sync()});
+function relock(){setTok('');db=assets=sample=null;priv=[];shar=[];items=[];clearInterval(polling);close();render();showLock()}
+function showLock(){$('#login').classList.remove('on');$('#lock').classList.add('on');$('#lockMsg').textContent=''}
+$('#useCode').onclick=()=>{$('#lock').classList.remove('on');showLogin()};
+$('#unlock').onclick=async()=>{const b=$('#unlock');b.disabled=true;$('#lockMsg').textContent='';
+ try{const d=await api('/faceid/defi',{method:'POST'});
+  const a=await navigator.credentials.get({publicKey:{challenge:deB64u(d.challenge),rpId:d.rpId,allowCredentials:[{type:'public-key',id:deB64u(LSg('sante_fid'))}],userVerification:'required',timeout:60000}});
+  const r=await api('/faceid/verifier',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id,authenticatorData:b64u(a.response.authenticatorData),clientDataJSON:b64u(a.response.clientDataJSON),signature:b64u(a.response.signature)})});
+  setTok(r.token);await start()}
+ catch(e){$('#lockMsg').textContent=e&&e.name==='NotAllowedError'?'Face ID annulé. Réessaie ou utilise ton code.':(e&&e.message)||'Face ID indisponible. Utilise ton code.'}
+ b.disabled=false};
+function fidLabel(){const b=$('#fidBtn');if(!b)return;const ok=!!(window.PublicKeyCredential&&navigator.credentials);b.style.display=ok?'':'none';b.textContent=lockOn()?'Désactiver Face ID':'Activer Face ID';b.className=lockOn()?'':'pri'}
+$('#fidBtn').onclick=async()=>{const b=$('#fidBtn');b.disabled=true;
+ try{if(lockOn()){try{await api('/faceid',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:LSg('sante_fid')})})}catch(e){}
+   LSs('sante_fid',null);setTok(tok);$('#setMsg').textContent='Face ID désactivé.'}
+  else{const o=await api('/faceid/options',{method:'POST'});
+   const c=await navigator.credentials.create({publicKey:{challenge:deB64u(o.challenge),rp:{id:o.rpId,name:'Ma santé'},user:{id:deB64u(o.uid),name:o.name,displayName:o.name},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},attestation:'none',timeout:60000}});
+   const spki=c.response.getPublicKey&&c.response.getPublicKey();if(!spki)throw new Error('Cet appareil ne permet pas Face ID ici.');
+   await api('/faceid/enregistrer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:c.id,spki:b64u(spki),alg:c.response.getPublicKeyAlgorithm?c.response.getPublicKeyAlgorithm():-7,clientDataJSON:b64u(c.response.clientDataJSON)})});
+   LSs('sante_fid',c.id);setTok(tok);$('#setMsg').textContent='Face ID activé : il sera demandé à chaque ouverture.'}}
+ catch(e){$('#setMsg').textContent=e&&e.name==='NotAllowedError'?'Activation annulée.':(e&&e.message)||'Activation impossible.'}
+ b.disabled=false;fidLabel()};
+function logout(){setTok('');db=assets=sample=null;priv=[];shar=[];items=[];clearInterval(polling);render();showLogin()}
 async function showLogin(){
  $('#login').classList.add('on');$('#lform').style.display='none';$('#lintro').textContent='Connexion au relais…';
  let n=1;try{n=(await api('/etat')).comptes}catch(e){$('#lintro').textContent='Impossible de joindre le relais. Vérifie ta connexion puis rouvre l\'appli.';return}
@@ -722,7 +775,7 @@ $('#lform').onsubmit=async e=>{e.preventDefault();const name=$('#l_name').value.
  $('#lgo').disabled=true;$('#lmsg').textContent='';
  try{const r=lmode==='login'?await api('/connexion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,code})})
    :await api('/inscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,code,invite:$('#l_inv').value.trim()})});
-  tok=r.token;LSs('sante_tok',tok);$('#l_code').value=$('#l_code2').value='';await start()}
+  setTok(r.token);$('#l_code').value=$('#l_code2').value='';await start()}
  catch(err){$('#lmsg').textContent=err.message}
  $('#lgo').disabled=false};
 $('#outBtn').onclick=async()=>{try{await api('/deconnexion',{method:'POST'})}catch(e){}logout()};
@@ -736,7 +789,7 @@ $('#pinBtn').onclick=()=>{open(`<h2>Changer mon code</h2><form id="pinF">${fld('
  $('#pinC').onclick=close;$('#pinF').onsubmit=async e=>{e.preventDefault();try{await api('/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ancien:e.target.elements.ancien.value,nouveau:e.target.elements.nouveau.value})});close()}catch(err){$('#pinM').textContent=err.message}}};
 
 render();
-if(tok)start();else showLogin();
+if(tok)start();else if(lockOn())showLock();else showLogin();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>

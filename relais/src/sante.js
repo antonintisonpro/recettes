@@ -52,6 +52,36 @@ async function qui(req, env) {
   return { id: r.uid, name: r.name };
 }
 
+// ---------- Face ID (WebAuthn, clé d'accès liée à l'iPhone) ----------
+const RP_ID = "antonintisonpro.github.io";
+const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+const deB64u = (s) => Uint8Array.from(atob(String(s).replace(/-/g, "+").replace(/_/g, "/") + "===".slice((String(s).length + 3) % 4)), (c) => c.charCodeAt(0));
+async function defi(env, uid) {
+  const c = b64u(crypto.getRandomValues(new Uint8Array(32)));
+  await env.SANTE.prepare("DELETE FROM challenges WHERE expires<?").bind(Date.now()).run();
+  await env.SANTE.prepare("INSERT INTO challenges (c,uid,expires) VALUES (?,?,?)").bind(c, uid || "", Date.now() + 5 * 60000).run();
+  return c;
+}
+async function prendreDefi(env, c, uid) {
+  const r = await env.SANTE.prepare("SELECT uid,expires FROM challenges WHERE c=?").bind(c).first();
+  if (!r) return false;
+  await env.SANTE.prepare("DELETE FROM challenges WHERE c=?").bind(c).run();
+  return r.expires > Date.now() && (uid == null || r.uid === uid);
+}
+function lireClient(env, b64, type) {
+  const cd = JSON.parse(new TextDecoder().decode(deB64u(b64)));
+  if (cd.type !== type) throw new Error("type");
+  if (!ORIGINS.includes(cd.origin) && cd.origin !== env.TEST_ORIGIN) throw new Error("origine");
+  return cd;
+}
+// Signature ECDSA au format DER -> format brut r||s attendu par WebCrypto
+function derVersBrut(der) {
+  let i = 2; if (der[1] & 0x80) i += der[1] & 0x7f;
+  const lire = () => { i++; const n = der[i++]; let v = der.slice(i, i + n); i += n; while (v.length > 32 && v[0] === 0) v = v.slice(1); const o = new Uint8Array(32); o.set(v, 32 - v.length); return o; };
+  const r = lire(), s = lire(); const out = new Uint8Array(64); out.set(r); out.set(s, 32); return out;
+}
+const bumpRev = (env) => env.SANTE.prepare("UPDATE rev SET v=v+1 WHERE k='rev'").run();
+
 const nomOk = (n) => typeof n === "string" && n.trim().length >= 2 && n.trim().length <= 30;
 const codeOk = (c) => typeof c === "string" && c.length >= 6 && c.length <= 64;
 const idOk = (s) => typeof s === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(s);
@@ -136,8 +166,57 @@ export async function sante(req, env) {
       return json(req, { ok: true, token: await session(env, u.id), me: { id: u.id, name: u.name } });
     }
 
+    if (p === "/faceid/defi" && req.method === "POST") return json(req, { challenge: await defi(env, ""), rpId: env.RP_ID || RP_ID });
+
+    if (p === "/faceid/verifier" && req.method === "POST") {
+      if (await bloque(env, "ip:" + ip)) return json(req, { error: "Trop d'essais. Réessaie dans 15 minutes." }, 429);
+      const b = await req.json().catch(() => ({}));
+      const raté = async () => { await echec(env, "ip:" + ip, 20); return json(req, { error: "Face ID non reconnu. Utilise ton code." }, 401); };
+      try {
+        const cred = await env.SANTE.prepare("SELECT c.uid,c.spki,c.alg,u.name FROM creds c JOIN users u ON u.id=c.uid WHERE c.id=?").bind(String(b.id || "")).first();
+        if (!cred) return raté();
+        const cd = lireClient(env, b.clientDataJSON, "webauthn.get");
+        if (!(await prendreDefi(env, cd.challenge, null))) return raté();
+        const auth = deB64u(b.authenticatorData);
+        const rpHash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(env.RP_ID || RP_ID)));
+        if (!egal(b64u(auth.slice(0, 32)), b64u(rpHash))) return raté();
+        if ((auth[32] & 0x05) !== 0x05) return raté(); // présence + vérification (Face ID) obligatoires
+        const cdHash = new Uint8Array(await crypto.subtle.digest("SHA-256", deB64u(b.clientDataJSON)));
+        const msg = new Uint8Array(auth.length + 32); msg.set(auth); msg.set(cdHash, auth.length);
+        const cle = await crypto.subtle.importKey("spki", deB64u(cred.spki), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+        const ok = await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, cle, derVersBrut(deB64u(b.signature)), msg);
+        if (!ok) return raté();
+        return json(req, { ok: true, token: await session(env, cred.uid), me: { id: cred.uid, name: cred.name } });
+      } catch (e) { return raté(); }
+    }
+
     const me = await qui(req, env);
     if (!me) return json(req, { error: "Connexion nécessaire" }, 401);
+
+    if (p === "/rev") {
+      const r = await env.SANTE.prepare("SELECT v FROM rev WHERE k='rev'").first();
+      return json(req, { rev: r ? r.v : 0 });
+    }
+
+    if (p === "/faceid/options" && req.method === "POST") return json(req, { challenge: await defi(env, me.id), rpId: env.RP_ID || RP_ID, uid: b64u(new TextEncoder().encode(me.id)), name: me.name });
+
+    if (p === "/faceid/enregistrer" && req.method === "POST") {
+      const b = await req.json().catch(() => ({}));
+      try {
+        const cd = lireClient(env, b.clientDataJSON, "webauthn.create");
+        if (!(await prendreDefi(env, cd.challenge, me.id))) return json(req, { error: "Délai dépassé, réessaie." }, 400);
+        if (Number(b.alg) !== -7 || !b.spki || !/^[A-Za-z0-9_-]{10,400}$/.test(String(b.id || ""))) return json(req, { error: "Appareil non compatible." }, 400);
+        await crypto.subtle.importKey("spki", deB64u(b.spki), { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
+        await env.SANTE.prepare("INSERT OR REPLACE INTO creds (id,uid,spki,alg,created) VALUES (?,?,?,?,?)").bind(String(b.id), me.id, String(b.spki), -7, Date.now()).run();
+        return json(req, { ok: true });
+      } catch (e) { return json(req, { error: "Activation de Face ID impossible." }, 400); }
+    }
+
+    if (p === "/faceid" && req.method === "DELETE") {
+      const b = await req.json().catch(() => ({}));
+      await env.SANTE.prepare("DELETE FROM creds WHERE uid=? AND id=?").bind(me.id, String(b.id || "")).run();
+      return json(req, { ok: true });
+    }
 
     if (p === "/moi") {
       const fam = (await env.SANTE.prepare("SELECT name, created FROM users ORDER BY created").all()).results;
@@ -182,6 +261,7 @@ export async function sante(req, env) {
         if (txt.length > 900000) return json(req, { error: "Élément trop volumineux" }, 413);
         let d; try { d = JSON.parse(txt); } catch { return json(req, { error: "JSON invalide" }, 400); }
         await env.SANTE.prepare("INSERT INTO items (owner,id,data,updated) VALUES (?,?,?,?) ON CONFLICT(owner,id) DO UPDATE SET data=excluded.data, updated=excluded.updated").bind(owner, id, txt, Date.now()).run();
+        await bumpRev(env);
         // Les fichiers d'un élément partagé deviennent lisibles par la famille
         if (owner === "shared") for (const f of Array.isArray(d.files) ? d.files : []) {
           if (!f || !idOk(f.id)) continue;
@@ -192,6 +272,7 @@ export async function sante(req, env) {
       }
       if (req.method === "DELETE") {
         await env.SANTE.prepare("DELETE FROM items WHERE owner=? AND id=?").bind(owner, id).run();
+        await bumpRev(env);
         return json(req, { ok: true });
       }
     }
