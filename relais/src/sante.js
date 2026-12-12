@@ -83,7 +83,7 @@ function derVersBrut(der) {
 const bumpRev = (env) => env.SANTE.prepare("UPDATE rev SET v=v+1 WHERE k='rev'").run();
 
 const nomOk = (n) => typeof n === "string" && n.trim().length >= 2 && n.trim().length <= 30;
-const codeOk = (c) => typeof c === "string" && c.length >= 6 && c.length <= 64;
+const codeOk = (c) => typeof c === "string" && /^[0-9]{6,12}$/.test(c);
 const idOk = (s) => typeof s === "string" && /^[A-Za-z0-9_.-]{1,80}$/.test(s);
 
 // ---------- IA : Claude si une clé ANTHROPIC_API_KEY est configurée, sinon l'IA gratuite de Cloudflare ----------
@@ -140,7 +140,7 @@ export async function sante(req, env) {
       const b = await req.json().catch(() => ({}));
       const name = String(b.name || "").trim(), code = String(b.code || "");
       if (!nomOk(name)) return json(req, { error: "Prénom entre 2 et 30 caractères." }, 400);
-      if (!codeOk(code)) return json(req, { error: "Le code doit faire au moins 6 caractères." }, 400);
+      if (!codeOk(code)) return json(req, { error: "Le code doit contenir 6 à 12 chiffres, sans lettres." }, 400);
       if (await bloque(env, "ip:" + ip)) return json(req, { error: "Trop d'essais. Réessaie dans 15 minutes." }, 429);
       const n = (await env.SANTE.prepare("SELECT COUNT(*) n FROM users").first()).n;
       let inv = null;
@@ -233,7 +233,7 @@ export async function sante(req, env) {
       const b = await req.json().catch(() => ({}));
       const u = await env.SANTE.prepare("SELECT salt,hash FROM users WHERE id=?").bind(me.id).first();
       if (!egal(await derive(String(b.ancien || ""), u.salt), u.hash)) return json(req, { error: "Code actuel incorrect." }, 401);
-      if (!codeOk(String(b.nouveau || ""))) return json(req, { error: "Le nouveau code doit faire au moins 6 caractères." }, 400);
+      if (!codeOk(String(b.nouveau || ""))) return json(req, { error: "Le nouveau code doit contenir 6 à 12 chiffres, sans lettres." }, 400);
       const salt = alea(16);
       await env.SANTE.prepare("UPDATE users SET salt=?, hash=? WHERE id=?").bind(salt, await derive(String(b.nouveau), salt), me.id).run();
       return json(req, { ok: true });

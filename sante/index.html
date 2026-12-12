@@ -250,8 +250,8 @@ nav button.on{color:var(--acc)}
   <form id="lform" style="display:none">
     <div id="linv"><label for="l_inv">Code d'invitation</label><input id="l_inv" autocomplete="off" autocapitalize="characters"></div>
     <label for="l_name">Prénom</label><input id="l_name" autocomplete="username" required>
-    <label for="l_code">Code personnel (6 caractères minimum)</label><input id="l_code" type="password" autocomplete="current-password" required>
-    <div id="lconf"><label for="l_code2">Confirme le code</label><input id="l_code2" type="password" autocomplete="new-password"></div>
+    <label for="l_code">Code personnel (6 à 12 chiffres)</label><input id="l_code" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="current-password" required>
+    <div id="lconf"><label for="l_code2">Confirme le code</label><input id="l_code2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="new-password"></div>
     <button class="pri" id="lgo">Continuer</button>
     <button type="button" class="lnk" id="lswitch"></button>
     <div id="lmsg"></div>
@@ -378,6 +378,15 @@ function relances(){
 }
 function carnetFor(w){const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(p.type!=='enfant'||!p.birth)return[];const done=(items.find(i=>i.kind==='carnet'&&i.who===w)||{}).done||{};
  return CARNET.map(([k,m,d,l,s,ty])=>{let due=addM(p.birth,m);if(d)due=addD(p.birth,d);return{k,l,s,ty,due,done:done[k]||''}})}
+/* Rappels DTP adultes : 25, 45 et 65 ans, puis tous les 10 ans (calendrier vaccinal 2026) */
+function dtpFor(){const t=today(),out=[];
+ for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;const p=pOf(w);if(p.type!=='adulte'||!p.birth)continue;
+  const ages=[25,45,65];for(let a=75;a<=105;a+=10)ages.push(a);
+  const vs=items.filter(i=>i.kind==='vac'&&(i.who||ME())===w&&/DTP|dTcaP/i.test(i.title||'')).map(i=>i.date).sort();const lastV=vs[vs.length-1]||'';
+  const passe=ages.filter(a=>addM(p.birth,a*12)<=t).pop(),suiv=ages.find(a=>addM(p.birth,a*12)>t);
+  if(passe&&!(lastV&&lastV>=addM(p.birth,(passe-1)*12)))out.push({w,age:passe,due:addM(p.birth,passe*12),late:true});
+  else if(suiv)out.push({w,age:suiv,due:addM(p.birth,suiv*12),late:false});}
+ return out}
 function alerts(){
  const t=today(),A=[];
  for(const r of relances())if(r.state==='hot')A.push({k:'Rendez-vous',w:r.w,t:'Prendre RDV : '+r.s.name,d:`Contrôle à prévoir vers le ${nice(r.due)}. Dernier passage : ${nice(r.last.date)}.`,btn:`<button class="sm" data-add="rdv" data-pre='${esc(JSON.stringify({spec:r.s.name,who:r.w}))}'>+ RDV</button>`});
@@ -385,6 +394,7 @@ function alerts(){
  for(const i of V('ordo'))if(i.until&&i.until>=t&&i.until<=addD(t,15))A.push({k:'Ordonnance',w:i.who,t:'Ordonnance bientôt expirée : '+(i.title||i.cat),d:`Valable jusqu'au ${nice(i.until)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
  for(const i of V('fact'))if((i.rb||'attente')==='attente'&&num(i.amount)>0&&i.date&&i.date<=addD(t,-30))A.push({k:'Remboursement',w:i.who,t:'Pas encore remboursé : '+(i.title||i.cat||'facture'),d:`${eur(i.amount)} payés le ${nice(i.date)}. Vérifie sur ameli et ta mutuelle.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
  for(const i of V('vac'))if(i.next&&i.next<=addD(t,60))A.push({k:'Vaccin',w:i.who,t:'Rappel : '+i.title,d:`Prévu le ${nice(i.next)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const d of dtpFor())if(d.late||d.due<=addD(t,60))A.push({k:'Vaccin',w:d.w,t:'Rappel DTP des '+d.age+' ans',d:d.late?`Prévu vers le ${nice(d.due)}. Aucun vaccin DTP noté depuis : à faire, ou à noter s'il est fait.`:`À prévoir vers le ${nice(d.due)}.`,btn:`<button class="sm" data-add="vac" data-pre='${esc(JSON.stringify({title:VACS[0],who:d.w}))}'>Noter</button>`});
  for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;for(const c of carnetFor(w))if(!c.done&&c.due<=addD(t,14))A.push({k:'Carnet '+w,w,t:c.l,d:(c.s?c.s+'. ':'')+(c.due<t?'Prévu le '+nice(c.due)+', à faire ou à cocher.':'Prévu le '+nice(c.due)+'.'),btn:`<button class="sm" data-ck="${esc(c.k)}" data-w="${esc(w)}">Fait</button>`})}
  return A;
 }
@@ -473,7 +483,7 @@ function renderSub(){
   return `<h2 style="font-size:26px;margin-bottom:10px">Courbes</h2><div class="chips">${keys.map(k=>`<button class="chip ${k===marker?'on':''}" data-mk="${esc(k)}">${esc(M[k].n)}</button>`).join('')}</div><h3 style="font-size:20px">${esc(m.n)} <span class="mut">${esc(m.u||'')}</span></h3><svg id="chart" height="230" role="img" aria-label="${esc(m.n)}"></svg><table class="vals">${m.pts.slice().reverse().map(p=>`<tr><td>${esc(nice(p.d))}${cur==='Tous'&&p.who?' · '+esc(p.who):''}</td><td class="${outR(p)?'out':''}">${esc(p.v)} ${esc(m.u||'')}</td><td class="mut">${p.lo!=null||p.hi!=null?esc((p.lo??'…')+' – '+(p.hi??'…')):''}</td></tr>`).join('')}</table>`}
  if(sub==='Traitements'){const L=V('trt').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const on=L.filter(i=>!i.end||i.end>=t),off=L.filter(i=>i.end&&i.end<t);
   return `<div class="bar"><h2>Traitements</h2><button class="pri" data-add="trt">+ Traitement</button></div><div class="list">${on.map(rowHTML).join('')||empty('Aucun traitement en cours.')}</div>${off.length?`<h3 class="sec">Terminés</h3><div class="list">${off.map(rowHTML).join('')}</div>`:''}`}
- if(sub==='Vaccins')return `<div class="bar"><h2>Vaccins</h2><button class="pri" data-add="vac">+ Vaccin</button></div><p class="mut" style="margin-top:-6px">Adultes : rappel DTP à 25, 45 et 65 ans, puis tous les 10 ans. Grippe et Covid-19 chaque année selon l'âge et la situation. Les vaccins des enfants sont dans « Carnet enfant ».</p><div class="list">${V('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Note tes derniers vaccins (regarde ton carnet de vaccination ou Mon espace santé).')}</div>`;
+ if(sub==='Vaccins')return `<div class="bar"><h2>Vaccins</h2><button class="pri" data-add="vac">+ Vaccin</button></div><p class="mut" style="margin-top:-6px">Adultes : rappel DTP à 25, 45 et 65 ans, puis tous les 10 ans. Grippe et Covid-19 chaque année selon l'âge et la situation. Les vaccins des enfants sont dans « Carnet enfant ».</p>${dtpFor().map(d=>`<div class="rel"><div><h3>${esc(d.w)} : DTP des ${d.age} ans</h3><div class="mut">${d.late?'Prévu vers le '+esc(nice(d.due))+', pas encore noté.':'À prévoir vers le '+esc(nice(d.due))+'.'}</div></div>${d.late?'<span class="pill hot">À vérifier</span>':''}</div>`).join('')}<div class="list">${V('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Note tes derniers vaccins (regarde ton carnet de vaccination ou Mon espace santé).')}</div>`;
  if(sub==='Lunettes'){const L=V('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const W=[...new Set(L.map(i=>i.who||ME()))];
   return `<div class="bar"><h2>Lunettes et lentilles</h2><button class="pri" data-add="vue">+ Correction</button></div>${W.map(w=>{const v=L.find(i=>(i.who||ME())===w);return `<div class="todo"><h3 style="font-size:19px;margin-bottom:8px">${esc(w)} <span class="mut">· ${esc(nice(v.date))}</span></h3>${vueGrid(v)}${v.until?`<p class="mut">Ordonnance valable jusqu'au ${esc(nice(v.until))}</p>`:''}</div>`}).join('')}<div class="list">${L.map(rowHTML).join('')||empty('Note ta correction actuelle (elle est sur ton ordonnance de lunettes).')}</div>`}
  if(sub==='Carnet enfant'){return persons().filter(w=>pOf(w).type==='enfant'&&(cur==='Tous'||cur===w)).map(w=>{const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(!p.birth)return `<div class="todo"><h3 style="font-size:20px">${esc(w)}</h3><p>Indique sa date de naissance dans « Famille et réglages » pour calculer son carnet.</p><button data-go="set">Ouvrir les réglages</button></div>`;
@@ -720,7 +730,7 @@ async function load(){
   if(!people.some(x=>x.name===me.name)){people.unshift({name:me.name,type:'adulte',shared:true});if(st)saveSettings(people,specs)}
   $('#status').textContent='Connecté : '+me.name+' · dossier famille à jour';merge();
  }catch(e){if(tok)$('#status').textContent=navigator.onLine===false?'Hors ligne : reconnecte-toi à internet pour voir tes données.':'Impossible de joindre le relais pour le moment.'}}
-function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',shared:true})),{name:'Bébé',type:'enfant',birth:'',shared:true}]}
+function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',shared:true})),{name:'Marceau',type:'enfant',birth:'2026-09-02',shared:true}]}
 const saveSettings=(P,S)=>jput('/items/shared/settings',{kind:'settings',specs:S,people:P});
 async function sync(){if(!db||document.visibilityState!=='visible'||$('#sheet').classList.contains('on'))return;
  try{const r=await api('/rev');if(r.rev!==lastRev){const first=lastRev<0;lastRev=r.rev;if(!first)load()}}catch(e){}}
@@ -737,15 +747,19 @@ document.addEventListener('visibilitychange',()=>{
  if(lockOn()&&db&&hiddenAt&&Date.now()-hiddenAt>120000){relock();return}
  if(db&&!$('#sheet').classList.contains('on'))sync()});
 function relock(){setTok('');db=assets=sample=null;priv=[];shar=[];items=[];clearInterval(polling);close();render();showLock()}
-function showLock(){$('#login').classList.remove('on');$('#lock').classList.add('on');$('#lockMsg').textContent=''}
+function showLock(){$('#login').classList.remove('on');$('#lock').classList.add('on');$('#lockMsg').textContent='';
+ // Face ID se lance tout seul à l'ouverture ; le bouton ne sert qu'en secours si iOS refuse le lancement automatique.
+ setTimeout(()=>{if($('#lock').classList.contains('on')&&!fidRun)unlockFid(true)},250)}
 $('#useCode').onclick=()=>{$('#lock').classList.remove('on');showLogin()};
-$('#unlock').onclick=async()=>{const b=$('#unlock');b.disabled=true;$('#lockMsg').textContent='';
+let fidRun=false;
+$('#unlock').onclick=()=>unlockFid(false);
+async function unlockFid(auto){if(fidRun)return;fidRun=true;const b=$('#unlock');b.disabled=true;$('#lockMsg').textContent='';
  try{const d=await api('/faceid/defi',{method:'POST'});
   const a=await navigator.credentials.get({publicKey:{challenge:deB64u(d.challenge),rpId:d.rpId,allowCredentials:[{type:'public-key',id:deB64u(LSg('sante_fid'))}],userVerification:'required',timeout:60000}});
   const r=await api('/faceid/verifier',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:a.id,authenticatorData:b64u(a.response.authenticatorData),clientDataJSON:b64u(a.response.clientDataJSON),signature:b64u(a.response.signature)})});
   setTok(r.token);await start()}
- catch(e){$('#lockMsg').textContent=e&&e.name==='NotAllowedError'?'Face ID annulé. Réessaie ou utilise ton code.':(e&&e.message)||'Face ID indisponible. Utilise ton code.'}
- b.disabled=false};
+ catch(e){$('#lockMsg').textContent=auto&&e&&e.name==='NotAllowedError'?'':e&&e.name==='NotAllowedError'?'Face ID annulé. Réessaie ou utilise ton code.':(e&&e.message)||'Face ID indisponible. Utilise ton code.'}
+ b.disabled=false;fidRun=false}
 function fidLabel(){const b=$('#fidBtn');if(!b)return;const ok=!!(window.PublicKeyCredential&&navigator.credentials);b.style.display=ok?'':'none';b.textContent=lockOn()?'Désactiver Face ID':'Activer Face ID';b.className=lockOn()?'':'pri'}
 $('#fidBtn').onclick=async()=>{const b=$('#fidBtn');b.disabled=true;
  try{if(lockOn()){try{await api('/faceid',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:LSg('sante_fid')})})}catch(e){}
@@ -765,12 +779,13 @@ async function showLogin(){
 }
 function setMode(m){lmode=m;$('#lform').style.display='block';$('#lmsg').textContent='';
  $('#linv').style.display=m==='invite'?'block':'none';$('#lconf').style.display=m==='login'?'none':'block';
- $('#lintro').textContent=m==='first'?'Bienvenue. Crée ton compte : ton prénom et un code personnel que toi seul connais.':m==='invite'?'Un proche t\'a invité. Entre le code d\'invitation, ton prénom et choisis ton code personnel.':'Entre ton prénom et ton code personnel.';
+ $('#lintro').textContent=m==='first'?'Bienvenue. Crée ton compte : ton prénom et un code de 6 chiffres ou plus, que toi seul connais.':m==='invite'?'Un proche t\'a invité. Entre le code d\'invitation, ton prénom et choisis ton code personnel.':'Entre ton prénom et ton code personnel.';
  $('#l_code').autocomplete=m==='login'?'current-password':'new-password';
  $('#lswitch').style.display=m==='first'?'none':'inline';$('#lswitch').textContent=m==='invite'?'J\'ai déjà un compte':'J\'ai un code d\'invitation';
  $('#lgo').textContent=m==='login'?'Se connecter':'Créer mon compte'}
 $('#lswitch').onclick=()=>setMode(lmode==='invite'?'login':'invite');
 $('#lform').onsubmit=async e=>{e.preventDefault();const name=$('#l_name').value.trim(),code=$('#l_code').value;
+ if(lmode!=='login'&&!/^[0-9]{6,12}$/.test(code)){$('#lmsg').textContent='Le code doit contenir 6 à 12 chiffres, sans lettres.';return}
  if(lmode!=='login'&&code!==$('#l_code2').value){$('#lmsg').textContent='Les deux codes ne sont pas identiques.';return}
  $('#lgo').disabled=true;$('#lmsg').textContent='';
  try{const r=lmode==='login'?await api('/connexion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,code})})
@@ -785,7 +800,7 @@ $('#invBtn').onclick=async()=>{const o=$('#invOut');o.style.display='block';o.te
   $('#cpInv').onclick=async()=>{const t=`Voici l'appli Ma santé : ${lien}\nOuvre-la dans Safari, touche « J'ai un code d'invitation » et entre ce code : ${r.code}\nAjoute-la ensuite à ton écran d'accueil : Partager puis « Sur l'écran d'accueil ».`;
    try{if(navigator.share){await navigator.share({text:t});return}await navigator.clipboard.writeText(t);$('#cpInv').textContent='Copié'}catch(e){}}}
  catch(e){o.textContent=e.message}};
-$('#pinBtn').onclick=()=>{open(`<h2>Changer mon code</h2><form id="pinF">${fld('ancien','Code actuel','','password')}${fld('nouveau','Nouveau code (6 caractères min.)','','password')}<div class="acts"><button class="pri">Enregistrer</button><button type="button" id="pinC">Annuler</button></div><p class="mut" id="pinM"></p></form>`);
+$('#pinBtn').onclick=()=>{open(`<h2>Changer mon code</h2><form id="pinF">${fld('ancien','Code actuel','','password','inputmode="numeric" pattern="[0-9]*" maxlength="12"')}${fld('nouveau','Nouveau code (6 à 12 chiffres)','','password','inputmode="numeric" pattern="[0-9]*" maxlength="12"')}<div class="acts"><button class="pri">Enregistrer</button><button type="button" id="pinC">Annuler</button></div><p class="mut" id="pinM"></p></form>`);
  $('#pinC').onclick=close;$('#pinF').onsubmit=async e=>{e.preventDefault();try{await api('/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ancien:e.target.elements.ancien.value,nouveau:e.target.elements.nouveau.value})});close()}catch(err){$('#pinM').textContent=err.message}}};
 
 render();
