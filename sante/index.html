@@ -35,24 +35,28 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <body>
 
 <style>
-header{background:var(--blueBg);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px}
+header{background:var(--blueBg);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:6;box-shadow:0 2px 10px rgba(0,0,0,.12)}
 .wrap{max-width:900px;margin:0 auto}
 header .top{display:flex;align-items:center;gap:10px;justify-content:space-between}
-header h1{font-size:clamp(28px,7.5vw,46px);white-space:nowrap;font-weight:800;display:flex;align-items:center;gap:12px}
-.cross{width:34px;height:34px;flex:none}
-#urg{background:#fff;color:#c8261b;border:0;font-weight:800;min-height:40px;padding:0 12px}
-#q{width:100%;margin-top:12px;min-height:46px;border-radius:12px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
+header h1{font-size:22px;white-space:nowrap;font-weight:800;display:flex;align-items:center;gap:10px}
+header .hb{display:flex;gap:6px;align-items:center}
+.hbtn{background:rgba(255,255,255,.14);border:0;color:#fff;width:42px;min-height:42px;padding:0;display:grid;place-items:center;border-radius:12px}
+.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#q[hidden]{display:none}
+.cross{width:28px;height:28px;flex:none}
+#urg{background:#fff;color:#c8261b;border:0;font-weight:800;min-height:42px;padding:0 12px}
+#q{width:100%;margin-top:10px;min-height:46px;border-radius:12px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
 #q::placeholder{color:rgba(255,255,255,.7)}
-#status{font-size:13px;opacity:.8;margin-top:8px}
-.ppl{display:flex;gap:8px;overflow-x:auto;margin-top:12px}
-.ppl button{flex:none;min-height:36px;border-radius:999px;padding:0 14px;font-size:14px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff}
+#status{font-size:13px;opacity:.85;margin-top:8px}#status:empty{display:none}
+.ppl{display:flex;gap:8px;overflow-x:auto;margin-top:10px}
+.ppl button{flex:1 1 0;min-height:44px;border-radius:14px;padding:0 10px;font-size:15px;font-weight:700;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff}
 .ppl button.on{background:#fff;color:var(--blueBg);border-color:#fff}
 </style>
 <header><div class="wrap">
-  <div class="top"><h1><svg class="cross" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#ff5a4e"/><path d="M14 7h8v7h7v8h-7v7h-8v-7H7v-8h7z" fill="#fff"/></svg>Ma santé</h1><button id="urg">Urgence</button></div>
-  <input id="q" type="search" placeholder="Rechercher dans tous tes papiers…" aria-label="Rechercher">
+  <div class="top"><h1><svg class="cross" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#ff5a4e"/><path d="M14 7h8v7h7v8h-7v7h-8v-7H7v-8h7z" fill="#fff"/></svg>Ma santé</h1><div class="hb"><button class="hbtn" id="sBtn" aria-label="Rechercher"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M11 4a7 7 0 1 1 0 14 7 7 0 0 1 0-14zM20 20l-4-4"/></svg></button><button class="hbtn" data-go="set" aria-label="Famille et réglages"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><button id="urg">Urgence</button></div></div>
+  <input id="q" type="search" placeholder="Rechercher dans tous les papiers…" aria-label="Rechercher" hidden>
   <div class="ppl" id="ppl"></div>
-  <div id="status">Chargement de tes données…</div>
+  <div id="status">Chargement…</div>
 </div></header>
 
 <style>
@@ -63,6 +67,7 @@ section[data-v]{display:none}section[data-v].on{display:block}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
 .chip{flex:none;min-height:36px;border-radius:999px;padding:0 14px;font-size:14px;background:var(--soft);border-color:transparent}
 .chip.on{background:var(--blue);color:var(--bg)}
+.subs{flex-wrap:wrap;overflow:visible}.subs .chip{flex:1 1 auto}
 .list{display:grid;gap:10px}
 .item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:left;width:100%;font-weight:400}
 .date{width:54px;text-align:center;border-radius:12px;background:var(--soft);padding:6px 0;line-height:1.1}
@@ -82,6 +87,11 @@ h3.sec{font-size:19px;margin:22px 0 10px}
 .rel:first-of-type{border-top:0}
 .rel h3{font-size:17px}.rel .k{font-size:12px;font-weight:700;color:var(--acc);text-transform:none}
 .big{font-size:clamp(40px,12vw,64px);font-weight:800;line-height:1;color:var(--acc)}
+.quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:18px}
+.qa{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:78px;padding:8px 2px;border-radius:16px;background:var(--soft);border:0;font-size:13px;font-weight:700;color:var(--ink)}
+.qa .ic{width:26px;height:26px;color:var(--blue)}
+.qa1{background:var(--acc);color:#fff}.qa1 .ic{color:#fff}
+.more{margin-top:8px;min-height:40px;font-size:14px;width:100%;background:transparent}
 .scan{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:16px;border-radius:18px;border:2px solid var(--acc);margin-bottom:18px;font-weight:400}
 .scan svg{width:40px;height:40px;flex:none;stroke:var(--acc);fill:none;stroke-width:2}
 .scan b{font-size:18px;display:block}
@@ -93,18 +103,23 @@ h3.sec{font-size:19px;margin:22px 0 10px}
 <style>#pinfo{margin:0 0 14px}#pinfo h2{font-size:clamp(30px,8vw,40px)}.bdg{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;padding:0 5px;margin-left:4px}</style>
 <section data-v="home" class="on">
   <div id="pinfo"></div>
-  <button class="scan" id="scanBtn"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg><span><b>Scanner un papier</b><span class="mut">Ordonnance, facture, résultats : l’IA remplit les champs à ta place.</span></span></button>
+  <div class="quick">
+   <button id="scanBtn" class="qa qa1"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg><span>Scanner</span></button>
+   <button class="qa" data-add="rdv"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5"/></svg><span>Rendez-vous</span></button>
+   <button class="qa" id="qa3" data-add="vac"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M18 2l4 4M17 7l3-3M19 9l-8 8-4-4 8-8zM7 13l-4 4v4h4l4-4M14 6l4 4"/></svg><span id="qa3t">Vaccin</span></button>
+   <button class="qa" data-add="trt"><svg viewBox="0 0 24 24" aria-hidden="true" class="ic"><path d="M10.5 20.5a5 5 0 0 1-7-7l7-7a5 5 0 0 1 7 7zM7 10l7 7"/></svg><span>Traitement</span></button>
+  </div>
   <input type="file" id="scanIn" accept="image/*,application/pdf" hidden>
   <div class="todo">
-    <div style="display:flex;gap:14px;align-items:flex-end;margin-bottom:8px"><div class="big" id="nTodo">0</div><h2 id="todoT" style="font-size:24px">chose à faire</h2></div>
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:4px"><div class="big" id="nTodo" style="font-size:40px">0</div><h2 id="todoT" style="font-size:22px">chose à faire</h2></div>
     <div id="alerts"></div>
   </div>
-  <div class="bar"><h2>Prochains rendez-vous</h2><button class="pri" data-add="rdv">+ Rendez-vous</button></div>
+  <h3 class="sec" style="margin-top:4px">Prochains rendez-vous</h3>
   <div class="list" id="nextRdv"></div>
   <div class="kpis" id="kpis"></div>
   <h3 class="sec">Suivis réguliers</h3>
   <div id="suivis" class="todo" style="background:none;border:1px solid var(--line)"></div>
-  <div class="tiles"><button data-go="fiche">Fiches urgence</button><button id="pdfBtn">Dossier PDF</button><button data-go="set">Famille et réglages</button></div>
+  <div class="tiles"><button data-go="fiche">Fiche urgence</button><button id="pdfBtn">Dossier PDF</button><button data-go="set">Réglages</button></div>
 </section>
 
 <section data-v="rdv">
@@ -135,7 +150,7 @@ h3.sec{font-size:19px;margin:22px 0 10px}
 .dot.done{background:var(--ok);border-color:var(--ok);color:var(--bg)}.dot.late{border-color:var(--acc);color:var(--acc)}
 </style>
 <section data-v="suivi">
-  <div class="chips" id="subF"></div>
+  <div class="chips subs" id="subF"></div>
   <div id="subV"></div>
 </section>
 
@@ -206,7 +221,10 @@ nav button.on{color:var(--acc)}
 #sheet{position:fixed;inset:0;background:rgba(5,12,24,.55);display:none;z-index:20;align-items:flex-end;justify-content:center}
 #sheet.on{display:flex}
 .panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
-.panel h2{font-size:24px;margin-bottom:12px}
+.panel h2{font-size:24px;margin-bottom:12px;padding-right:48px}
+.xclose{position:sticky;top:0;float:right;width:40px;min-height:40px;padding:0;border-radius:50%;background:var(--soft);border:0;font-size:16px;z-index:2}
+.panel .acts{position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));background:var(--bg);margin:8px -16px 0;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);z-index:2}
+.panel .acts .pri{flex:1}
 .f{display:grid;gap:4px;margin-bottom:12px}.f label{font-size:14px;font-weight:600;color:var(--mut)}
 .f input,.f select,.f textarea{font-size:16px;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%}
 .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
@@ -379,7 +397,7 @@ async function saveFile(name,blob){
  const f=new File([blob],name,{type:blob.type});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
-let carnetF='À faire',cur=LSg('sante_cur')||'',rdvFilter='À venir',docFilter='Tout',sub='',yr=String(new Date().getFullYear()),marker='';
+let showAll=false,carnetF='À faire',cur=LSg('sante_cur')||'',rdvFilter='À venir',docFilter='Tout',sub='',yr=String(new Date().getFullYear()),marker='';
 
 /* ---------- personnes ---------- */
 const persons=()=>{const n=people.map(p=>p.name);for(const i of items)if(i.who&&!n.includes(i.who))n.push(i.who);return n};
@@ -408,17 +426,18 @@ document.addEventListener('click',e=>{
  const sb=t.closest('[data-sub]');if(sb){sub=sb.dataset.sub;render();return}
  const cf=t.closest('[data-cf]');if(cf){carnetF=cf.dataset.cf;render();return}
  const mk=t.closest('[data-mk]');if(mk){marker=mk.dataset.mk;render();return}
- const pp=t.closest('[data-p]');if(pp){cur=pp.dataset.p;sub='';LSs('sante_cur',cur);window.scrollTo(0,0);render();return}
+ const pp=t.closest('[data-p]');if(pp){cur=pp.dataset.p;sub='';showAll=false;LSs('sante_cur',cur);window.scrollTo(0,0);render();return}
  const cki=t.closest('[data-cki]');if(cki){openCarnet(cki.dataset.w,cki.dataset.cki);return}
  const ic=t.closest('[data-ics]');if(ic){icsRel(ic.dataset.ics,ic.dataset.w);return}
  const ck=t.closest('[data-ck]');if(ck){toggleCarnet(ck.dataset.w,ck.dataset.ck);return}
  const fi=t.closest('[data-fiche]');if(fi){openFiche(fi.dataset.fiche);return}
 });
 $('#urg').onclick=()=>go('fiche');
+$('#sBtn').onclick=()=>{const q=$('#q');q.hidden=!q.hidden;if(!q.hidden)q.focus();else{q.value='';if(view==='search')go(prevView||'home')}};
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')close()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
 const close=()=>{$('#sheet').classList.remove('on');$('#panel').innerHTML=''};
-const open=html=>{$('#panel').innerHTML=html;$('#sheet').classList.add('on');$('#panel').scrollTop=0};
+const open=html=>{$('#panel').innerHTML='<button class="xclose" aria-label="Fermer">✕</button>'+html;$('#panel .xclose').onclick=close;$('#sheet').classList.add('on');$('#panel').scrollTop=0};
 $('#q').addEventListener('input',()=>{const q=$('#q').value.trim();if(q){if(view!=='search'){prevView=view;go('search')}else render()}else go(prevView||'home')});
 let prevView='home';
 
@@ -493,6 +512,7 @@ const chips=(arr,on,attr)=>arr.map(f=>`<button class="chip ${f===on?'on':''}" da
 
 function render(){
  const t=today();
+ {const q3=$('#qa3');if(q3){const enf=pOf(cur).type==='enfant';q3.dataset.add=enf?'visite':'vac';$('#qa3t').textContent=enf?'Visite':'Vaccin'}}
  if(!persons().includes(cur))cur=persons().includes(ME())?ME():(persons()[0]||ME());
  $('#ppl').innerHTML=persons().map(n=>{const a=db?alerts(n).length:0;return `<button class="${n===cur?'on':''}" data-p="${esc(n)}">${esc(n)}${a?` <span class="bdg">${a}</span>`:''}</button>`}).join('');
  {const P=pOf(cur);const vs=VW('visite',cur).filter(v=>v.poids||v.taille).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
@@ -500,7 +520,9 @@ function render(){
  /* accueil */
  const A=alerts();
  $('#nTodo').textContent=A.length;$('#todoT').textContent=A.length>1?'choses à faire':'chose à faire';
- $('#alerts').innerHTML=A.map(a=>`<div class="rel"><div><div class="k">${esc(a.k)}</div><h3>${esc(a.t)}</h3><div class="mut">${esc(a.d)}</div></div>${a.btn}</div>`).join('')||'<p class="mut">Rien d\'urgent. Tout est à jour.</p>';
+ const AH=a=>`<div class="rel"><div><div class="k">${esc(a.k)}</div><h3>${esc(a.t)}</h3><div class="mut">${esc(a.d)}</div></div>${a.btn}</div>`;
+ $('#alerts').innerHTML=A.length?A.slice(0,showAll?99:3).map(AH).join('')+(A.length>3?`<button class="more" id="moreA">${showAll?'Réduire':'Voir les '+(A.length-3)+' autres'}</button>`:''):'<p class="mut">Rien à faire pour le moment. Tout est à jour.</p>';
+ const mA=$('#moreA');if(mA)mA.onclick=()=>{showAll=!showAll;render()};
  const R=relances().filter(r=>r.state!=='hot');
  $('#suivis').innerHTML=R.map(r=>{let txt,b='';
   if(r.state==='booked')txt=`RDV prévu le ${nice(r.last.date)}, puis relance le ${nice(addM(addM(r.last.date,r.s.m),-r.s.lead))}.`;
@@ -861,7 +883,7 @@ async function load(){
   if(st&&(st.specs||[]).length)specs=st.specs.map(x=>({...x}));
   priv=arr;shar=sh;loaded=true;
   if(!people.some(x=>x.name===me.name)){people.unshift({name:me.name,type:'adulte',shared:true});if(st)saveSettings(people,specs)}
-  $('#status').textContent='Connecté : '+me.name+' · dossier famille à jour';merge();
+  $('#status').textContent='';merge();
  }catch(e){if(tok)$('#status').textContent=navigator.onLine===false?'Hors ligne : reconnecte-toi à internet pour voir tes données.':'Impossible de joindre le relais pour le moment.'}}
 function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',sex:x==='Léa'?'F':'H',shared:true})),{name:'Marceau',type:'enfant',sex:'H',birth:'2026-09-02',shared:true}]}
 const saveSettings=(P,S)=>jput('/items/shared/settings',{kind:'settings',specs:S,people:P});
