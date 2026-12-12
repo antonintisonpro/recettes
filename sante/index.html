@@ -67,6 +67,7 @@ section[data-v]{display:none}section[data-v].on{display:block}
 .chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
 .chip{flex:none;min-height:36px;border-radius:999px;padding:0 14px;font-size:14px;background:var(--soft);border-color:transparent}
 .chip.on{background:var(--blue);color:var(--bg)}
+.ann{border:1px solid var(--line);border-radius:12px;margin-top:6px;max-height:300px;overflow:auto;background:var(--bg)}.ann button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:9px 12px;font-weight:700;min-height:48px}.ann small{display:block;font-weight:400;color:var(--mut);font-size:13px}
 .sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}.sugg:empty{display:none}.sugg .chip{min-height:34px;font-size:13px}
 .subs{flex-wrap:wrap;overflow:visible}.subs .chip{flex:1 1 auto}
 .list{display:grid;gap:10px}
@@ -194,6 +195,8 @@ h3.sec{font-size:19px;margin:22px 0 10px}
   <p class="mut">Chaque personne a ses propres rendez-vous, papiers et relances. Pour un enfant, indique sa date de naissance : le carnet (vaccins et examens obligatoires) se calcule tout seul. Par défaut, tout est commun à la famille : chaque compte voit et modifie les mêmes données. Décoche « Visible par toute la famille » pour garder un profil privé (seul le compte qui l'a créé le verra).</p>
   <div id="pplL" class="list"></div>
   <button id="addP" style="margin-top:10px">+ Personne</button>
+  <h3 class="sec">Recherche de médecins</h3>
+  <div class="f" style="max-width:260px"><label for="depIn">Département à privilégier</label><input id="depIn" inputmode="numeric" maxlength="3" style="min-height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px"></div>
   <h3 class="sec">Rythmes de suivi</h3>
   <p class="mut">Tous les combien retourner chez chaque spécialiste, et combien de mois avant être relancé pour prendre le rendez-vous. 0 = pas de suivi.</p>
   <div id="setL" class="list"></div>
@@ -418,12 +421,26 @@ function docNames(spec,w){const sc={};const add=(n,wt)=>{n=String(n||'').trim();
  for(const m of MEDS())add(m.name,(spec&&m.spec===spec?50:3)+(w&&(m.mt||[]).includes(w)?(spec==='Médecin généraliste'||!spec?60:5):0));
  for(const i of items){if(i.kind==='rdv')add(i.title,(spec&&i.spec===spec?10:1)+(w&&i.who===w?2:0));else if(['ordo','visite','vac','fiche'].includes(i.kind))add(i.doc,1)}
  return Object.keys(sc).sort((a,b)=>sc[b]-sc[a])}
-function docFld(k,l,v,spec,w){const N=docNames(spec,w);return `<div class="f"><label for="x_${k}">${l}</label><input id="x_${k}" name="${k}" list="docL_${k}" autocomplete="off" value="${esc(v||'')}"><datalist id="docL_${k}">${N.map(n=>`<option value="${esc(n)}">`).join('')}</datalist><div class="sugg" data-for="x_${k}">${N.slice(0,6).map(n=>`<button type="button" class="chip" data-fill="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`}
+function docFld(k,l,v,spec,w){const N=docNames(spec,w);return `<div class="f"><label for="x_${k}">${l}</label><input id="x_${k}" name="${k}" autocomplete="off" data-ann="1" data-spec="${esc(spec||'')}" placeholder="Tape un nom : l'annuaire propose" value="${esc(v||'')}"><div class="ann" hidden></div><div class="sugg" data-for="x_${k}">${N.slice(0,6).map(n=>`<button type="button" class="chip" data-fill="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`}
 function lastDoc(spec,w){const r=items.filter(i=>i.kind==='rdv'&&i.spec===spec&&(i.who||ME())===w&&i.title).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
  if(r)return{n:r.title,l:r.lieu||(medOf(r.title)||{}).addr||''};
  const m=((spec==='Médecin généraliste'||spec==='Pédiatre')&&mtOf(w))||MEDS().find(m=>m.spec===spec&&(!(m.mt||[]).length||(m.mt||[]).includes(w)));return m?{n:m.name,l:m.addr||''}:null}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fill]');if(!b)return;const box=b.closest('.sugg'),inp=box&&document.getElementById(box.dataset.for);if(!inp)return;inp.value=b.dataset.fill;inp.dispatchEvent(new Event('change',{bubbles:true}));
  const m=medOf(b.dataset.fill),f=inp.form;if(m&&f&&f.elements.lieu&&!f.elements.lieu.value&&m.addr)f.elements.lieu.value=m.addr});
+const mapSpec=l=>/généraliste/i.test(l)?'Médecin généraliste':/gyn/i.test(l)?'Gynécologue':/ophtalm/i.test(l)?'Ophtalmologue':/dermato/i.test(l)?'Dermatologue':/pédiatr/i.test(l)?'Pédiatre':/dentist|dentaire/i.test(l)?'Dentiste':/kin|masseur/i.test(l)?'Kinésithérapeute':l;
+let famDep='89',annT=0,annN=0;
+document.addEventListener('input',e=>{const inp=e.target.closest&&e.target.closest('[data-ann]');if(!inp)return;const box=inp.parentElement.querySelector('.ann');clearTimeout(annT);
+ const q=inp.value.trim();if(q.length<3||!db){box.hidden=true;return}
+ annT=setTimeout(async()=>{const n=++annN;box.hidden=false;box.innerHTML='<p class="mut" style="padding:8px 12px;margin:0">Recherche dans l\'annuaire…</p>';
+  try{const sp=inp.dataset.spec||(inp.form&&inp.form.elements.spec&&inp.form.elements.spec.value)||'';const r=await api('/annuaire?'+new URLSearchParams({q,dep:famDep,spec:sp}));if(n!==annN)return;
+   const L=r.resultats||[];box.innerHTML=L.length?L.map(x=>`<button type="button" data-pick='${esc(JSON.stringify(x))}'>${esc((x.civ==='Mme'?'Dr ':'Dr ')+x.prenom+' '+x.nom)}<small>${esc([x.spec,x.ville&&(x.cp.slice(0,2)+' '+x.ville),x.secteur].filter(Boolean).join(' · '))}</small></button>`).join('')+'<p class="mut" style="padding:6px 12px;margin:0;font-size:12px">Annuaire santé Ameli</p>':'<p class="mut" style="padding:8px 12px;margin:0">Aucun résultat dans l\'annuaire. Tu peux garder le nom tapé.</p>'}
+  catch(err){if(n===annN)box.innerHTML='<p class="mut" style="padding:8px 12px;margin:0">Annuaire indisponible pour le moment.</p>'}},350)});
+document.addEventListener('focusout',e=>{const inp=e.target.closest&&e.target.closest('[data-ann]');if(!inp)return;setTimeout(()=>{const b=inp.parentElement.querySelector('.ann');if(b&&!b.contains(document.activeElement))b.hidden=true},250)});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pick]');if(!b)return;e.preventDefault();const x=JSON.parse(b.dataset.pick),box=b.closest('.ann'),inp=box.parentElement.querySelector('[data-ann]'),f=inp.form;
+ const name='Dr '+x.prenom+' '+x.nom,adr=[x.adresse,[x.cp,x.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ');inp.value=name;box.hidden=true;
+ if(f){if(f.elements.lieu)f.elements.lieu.value=adr;if(f.elements.addr)f.elements.addr.value=adr;if(f.elements.tel&&!f.elements.tel.value)f.elements.tel.value=x.tel;if(f.elements.docTel&&!f.elements.docTel.value)f.elements.docTel.value=x.tel;
+  if(f.elements.spec&&f.dataset.kind==='medecin'){const s=mapSpec(x.spec);if([...f.elements.spec.options].some(o=>o.value===s))f.elements.spec.value=s}}
+ const m=medOf(name);if(!m)await save({id:uid(),kind:'medecin',name,spec:mapSpec(x.spec),tel:x.tel,addr:adr,created:Date.now()});else if(!m.tel||!m.addr)await save({...m,tel:m.tel||x.tel,addr:m.addr||adr})});
 async function noteDoc(name,spec){name=String(name||'').trim();if(name.length<2||medOf(name))return;await save({id:uid(),kind:'medecin',name,spec:spec||'',created:Date.now()})}
 const vis=i=>(i.who||ME())===cur;
 const VW=(k,w)=>items.filter(i=>i.kind===k&&(i.who||ME())===w);
@@ -706,7 +723,7 @@ function openForm(kind,it={}){
   const exs=C.filter(c=>c.ty==='ex'&&(!c.done||c.info.visite===it.id)).filter(c=>c.due<=addM(d0,2)).slice(-4);
   const vxs=C.filter(c=>(c.ty==='va'||c.ty==='im')&&(!c.done||(it.vx||[]).includes(c.k))&&c.due<=addM(d0,2)&&c.due>=addM(d0,-24));
   h+=`<div class="row2">${fld('date','Date',d0,'date','required')}${sel('motif','Motif',it.motif||'Examen de suivi',['Examen de suivi','Vaccination','Consultation (malade)','Urgences','Autre'])}</div>`+sel('exam','Examen obligatoire réalisé',it.exam??(exs.filter(c=>!c.done).sort((x,y)=>Math.abs(pd(x.due)-pd(d0))-Math.abs(pd(y.due)-pd(d0)))[0]||{}).k??'',[['','Aucun'],...exs.map(c=>[c.k,c.l+' (prévu le '+nice(c.due)+')'])])+docFld('doc','Médecin',it.doc??(it.id?'':(lastDoc('Pédiatre',it.who||cur)||{}).n),'Pédiatre',it.who||cur)+`<div class="row3">${fld('poids','Poids (kg)',it.poids,'text','inputmode="decimal"')}${fld('taille','Taille (cm)',it.taille,'text','inputmode="decimal"')}${fld('pc','Périm. crânien (cm)',it.pc,'text','inputmode="decimal"')}</div>`+(vxs.length?`<div class="f"><label>Vaccins faits pendant la visite</label>${vxs.map(c=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;color:var(--ink);min-height:40px"><input type="checkbox" name="vx_${esc(c.k)}" ${(it.vx||[]).includes(c.k)?'checked':''} style="width:22px;height:22px">${esc(c.l)}</label>`).join('')}</div>`:'')+fld('vprod','Nom des vaccins / lots (facultatif)',it.vprod)+area('cr','Compte rendu',it.cr,4)+area('conseils','Conseils, alimentation, à surveiller',it.conseils,2)+fld('next','Prochain rendez-vous',it.next,'date')+`<input type="hidden" name="who" value="${esc(it.who||cur)}">`+filesBox(true)}
- if(kind==='medecin'){const pp=persons();h+=fld('name','Nom (ex. Dr Martin)',it.name,'text','required')+sel('spec','Spécialité',it.spec||'',[['','Non précisée'],...specs.map(s=>[s.name,s.name]),['Pharmacie','Pharmacie'],['Laboratoire','Laboratoire']])+fld('tel','Téléphone',it.tel,'tel')+fld('addr','Adresse / cabinet',it.addr)+`<div class="f"><label>Médecin traitant de</label>${pp.map(n=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;color:var(--ink);min-height:40px"><input type="checkbox" name="mt_${esc(n)}" ${(it.mt||[]).includes(n)?'checked':''} style="width:22px;height:22px">${esc(n)}</label>`).join('')}</div>`+fld('web','Prise de RDV (Doctolib…)',it.web,'url')+area('notes','Notes',it.notes,2)}
+ if(kind==='medecin'){const pp=persons();h+=docFld('name','Nom (tape le nom : l\'annuaire propose)',it.name,'',cur)+sel('spec','Spécialité',it.spec||'',[['','Non précisée'],...specs.map(s=>[s.name,s.name]),['Pharmacie','Pharmacie'],['Laboratoire','Laboratoire']])+fld('tel','Téléphone',it.tel,'tel')+fld('addr','Adresse / cabinet',it.addr)+`<div class="f"><label>Médecin traitant de</label>${pp.map(n=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;color:var(--ink);min-height:40px"><input type="checkbox" name="mt_${esc(n)}" ${(it.mt||[]).includes(n)?'checked':''} style="width:22px;height:22px">${esc(n)}</label>`).join('')}</div>`+fld('web','Prise de RDV (Doctolib…)',it.web,'url')+area('notes','Notes',it.notes,2)}
  if(kind==='carte')h+=sel('ctype','Type',it.ctype||'vitale',[['vitale','Carte Vitale'],['mutuelle','Carte de mutuelle'],['autre','Autre carte']])+fld('title','Nom (ex. Carte Vitale, nom de la mutuelle)',it.title||'')+fld('num','Numéro',it.num)+who(it.who)+fld('tel','Téléphone / site',it.tel)+area('notes','Notes (n° adhérent, tiers payant…)',it.notes)+filesBox(false);
  if(kind==='fiche')h+=`<input type="hidden" name="who" value="${esc(it.who)}">`+sel('blood','Groupe sanguin',it.blood||'',['','A+','A−','B+','B−','AB+','AB−','O+','O−'])+area('allergies','Allergies',it.allergies,2)+area('hist','Antécédents (opérations, maladies)',it.hist,2)+docFld('doc','Médecin traitant',it.doc||(mtOf(it.who)||{}).name,'Médecin généraliste',it.who)+fld('docTel','Téléphone',it.docTel||(mtOf(it.who)||{}).tel,'tel')+area('contacts','Personnes à prévenir (nom et téléphone)',it.contacts,2)+area('notes','Notes',it.notes,2);
  h+=`<div class="acts"><button class="pri" type="submit">Enregistrer</button><button type="button" id="cnl">Annuler</button>${isNew||kind==='fiche'?'':'<button type="button" id="del" style="margin-left:auto;color:var(--acc)">Supprimer</button>'}</div><p class="mut" id="fmsg2"></p></form>`;
@@ -715,6 +732,7 @@ function openForm(kind,it={}){
  bindFiles(kind);
  $('#cnl').onclick=close;
  if($('#del'))$('#del').onclick=async e=>{if(e.target.dataset.c!=='1'){e.target.dataset.c='1';e.target.textContent='Confirmer la suppression';return}await remove(it);close()};
+ $('#frm').dataset.kind=kind;
  $('#frm').onsubmit=async e=>{e.preventDefault();const o={...it,kind,files:pending.slice()};delete o._scan;
   const vx=[],mtL=[];for(const el of e.target.elements){if(!el.name)continue;if(el.type==='checkbox'){if(el.name.startsWith('vx_')&&el.checked)vx.push(el.name.slice(3));if(el.name.startsWith('mt_')&&el.checked)mtL.push(el.name.slice(3));continue}o[el.name]=el.value.trim()}
   if(kind==='visite')o.vx=vx;if(kind==='medecin'){o.mt=mtL;o.who='';const dup=MEDS().find(m=>m.id!==o.id&&sameName(m.name,o.name));if(dup){$('#fmsg2').textContent='Ce médecin est déjà dans la liste.';return}}if(kind==='vac')o.title=vacName(o.vk);
@@ -876,7 +894,7 @@ async function makePdf(w){
 /* ---------- réglages ---------- */
 let eP=[],eS=[];
 const inp='min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);width:100%';
-function renderSet(){eP=people.map(x=>({...x}));eS=specs.map(x=>({...x}));drawSet()}
+function renderSet(){$('#depIn').value=famDep;eP=people.map(x=>({...x}));eS=specs.map(x=>({...x}));drawSet()}
 function drawSet(){
  if(!$('#docAll'))document.body.insertAdjacentHTML('beforeend','<datalist id="docAll"></datalist>');$('#docAll').innerHTML=docNames('Médecin généraliste').map(n=>`<option value="${esc(n)}">`).join('');
  $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row3"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><select data-pk="${k}" data-f="sex" style="${inp}"><option value="H" ${p.sex!=='F'?'selected':''}>Homme / garçon</option><option value="F" ${p.sex==='F'?'selected':''}>Femme / fille</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:grid;gap:4px">Médecin traitant<input data-pk="${k}" data-f="mtName" list="docAll" value="${esc(p.mtName??((mtOf(p.name)||{}).name||''))}" placeholder="Nom du médecin" style="${inp}"></label><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Visible par toute la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
@@ -892,6 +910,7 @@ $('#saveSet').onclick=async()=>{
  const P=eP.filter(p=>p.name.trim()).map(p=>{const q={...p,name:p.name.trim()};delete q.mtName;return q}),S=eS.filter(s=>s.name.trim());
  if(!db){$('#setMsg').textContent='Connecte-toi d\'abord.';return}
  $('#setMsg').textContent='Enregistrement…';
+ famDep=($('#depIn').value||'89').replace(/\D/g,'')||'89';
  try{await saveSettings(P,S);people=P;specs=S;
   const mv=items.filter(i=>i._loc&&i._loc!==locOf(i));for(const i of mv)await save({...i});
   for(const [n,doc] of MT){const cur0=mtOf(n);if(cur0&&!sameName(cur0.name,doc))await save({...cur0,mt:(cur0.mt||[]).filter(x=>x!==n)});if(doc){await noteDoc(doc,'Médecin généraliste');const m=medOf(doc);if(m&&!(m.mt||[]).includes(n))await save({...m,mt:[...(m.mt||[]),n]})}}
@@ -917,12 +936,13 @@ async function load(){
   st=st||stp;
   people=(st&&(st.people||[]).length)?st.people.map(x=>({...x})):defPeople();
   if(st&&(st.specs||[]).length)specs=st.specs.map(x=>({...x}));
+  if(st&&st.dep)famDep=st.dep;
   priv=arr;shar=sh;loaded=true;
   if(!people.some(x=>x.name===me.name)){people.unshift({name:me.name,type:'adulte',shared:true});if(st)saveSettings(people,specs)}
   $('#status').textContent='';merge();
  }catch(e){if(tok)$('#status').textContent=navigator.onLine===false?'Hors ligne : reconnecte-toi à internet pour voir tes données.':'Impossible de joindre le relais pour le moment.'}}
 function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',sex:x==='Léa'?'F':'H',shared:true})),{name:'Marceau',type:'enfant',sex:'H',birth:'2026-09-02',shared:true}]}
-const saveSettings=(P,S)=>jput('/items/shared/settings',{kind:'settings',specs:S,people:P});
+const saveSettings=(P,S)=>jput('/items/shared/settings',{kind:'settings',specs:S,people:P,dep:famDep});
 async function sync(){if(!db||document.visibilityState!=='visible'||$('#sheet').classList.contains('on'))return;
  try{const r=await api('/rev');if(r.rev!==lastRev){const first=lastRev<0;lastRev=r.rev;if(!first)load()}}catch(e){}}
 async function start(){

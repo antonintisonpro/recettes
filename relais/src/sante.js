@@ -300,6 +300,47 @@ export async function sante(req, env) {
       return json(req, { ok: true });
     }
 
+    // ---------- Annuaire des professionnels de santé (Annuaire santé Ameli, data.gouv.fr) ----------
+    if (p === "/annuaire") {
+      const brut = String(url.searchParams.get("q") || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/^(dr\.?|docteur|pr\.?)\s+/i, "").trim().toUpperCase();
+      const q = brut.split(/\s+/).sort((a, b) => b.length - a.length)[0] || "";
+      if (q.length < 3) return json(req, { resultats: [] });
+      const dep = String(url.searchParams.get("dep") || "").replace(/\D/g, "").slice(0, 3);
+      const spec = String(url.searchParams.get("spec") || "").toLowerCase();
+      const cle = new Request("https://cache.sante/annuaire?" + new URLSearchParams({ q: brut, dep }));
+      const cache = caches.default;
+      let lignes = null;
+      const enCache = await cache.match(cle);
+      if (enCache) lignes = await enCache.json();
+      else {
+        const base = "https://tabular-api.data.gouv.fr/api/resources/432983b9-2e6f-473a-b35a-20403c300a5f/data/?";
+        const u1 = base + new URLSearchParams({ ps_activite_nom__contains: q, page_size: "50" });
+        const d2 = dep.length === 2 ? dep : "", u2 = d2 ? base + new URLSearchParams({ ps_activite_nom__contains: q, coordonnees_code_postal__greater: String(+d2 * 1000 - 1).padStart(5, "0"), coordonnees_code_postal__less: String(+d2 * 1000 + 1000).padStart(5, "0"), page_size: "50" }) : null;
+        const rep = await Promise.all([u2, u1].filter(Boolean).map((u) => fetch(u, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : { data: [] })).catch(() => ({ data: [] }))));
+        const vus = new Set(); lignes = [];
+        for (const r of rep) for (const x of r.data || []) { if (vus.has(x.__id)) continue; vus.add(x.__id); lignes.push(x); }
+        await cache.put(cle, new Response(JSON.stringify(lignes), { headers: { "Cache-Control": "max-age=86400", "Content-Type": "application/json" } }));
+      }
+      const autres = brut.split(/\s+/).filter((m) => m !== q);
+      const titre = (s) => String(s || "").toLowerCase().replace(/(^|[\s'-])\S/g, (c) => c.toUpperCase());
+      const score = (x) => {
+        let s = 0; const cp = String(x.coordonnees_code_postal || "");
+        if (dep && cp.startsWith(dep)) s += 100;
+        const lib = String(x.specialite_libelle || "").toLowerCase();
+        if (spec) { const mot = spec.slice(0, 5); if (lib.includes(mot) || (spec.includes("dentiste") && lib.includes("dentaire")) || (spec.includes("généraliste") && lib.includes("généraliste"))) s += 40; }
+        if (String(x.ps_activite_nom || "").toUpperCase() === q) s += 20;
+        for (const m of autres) if (String(x.ps_activite_prenom || "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").startsWith(m)) s += 30;
+        return s;
+      };
+      const res = lignes.sort((a, b) => score(b) - score(a)).slice(0, 15).map((x) => ({
+        nom: titre(x.ps_activite_nom), prenom: titre(x.ps_activite_prenom), civ: x.ps_activite_civilite || "",
+        spec: x.specialite_libelle || x.type_ps_libelle || "", tel: String(x.coordonnees_num_tel || "").replace(/(\d{2})(?=\d)/g, "$1 ").trim(),
+        adresse: [x.coordonnees_voie, x.coordonnees_complement, x.coordonnees_lieu_dit].filter(Boolean).map(titre).join(", "),
+        cp: x.coordonnees_code_postal || "", ville: titre(x.coordonnees_ville), secteur: x.secteur_conventionnel_libelle || "",
+      }));
+      return json(req, { resultats: res, source: "Annuaire santé Ameli (data.gouv.fr)" });
+    }
+
     // ---------- Lecture et explication de documents par l'IA ----------
     if (p === "/ia" && req.method === "POST") {
       const b = await req.json().catch(() => ({}));
