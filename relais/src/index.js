@@ -2,6 +2,8 @@
 // Stocke les données partagées (liste de courses, idées de la semaine,
 // historique des plats, recettes importées) dans une base D1.
 
+import { sante } from "./sante.js";
+
 const ORIGINS = ["https://antonintisonpro.github.io"];
 
 const TABLES = {
@@ -364,6 +366,8 @@ Unités : g, ml, pc, cs, cc, gousse, tranche, pincée. Rayons : f, v, c, e, s, b
 
 export default {
   async fetch(req, env) {
+    // Appli « Ma santé » : routes et base séparées (voir sante.js)
+    if (new URL(req.url).pathname.startsWith("/sante/")) return sante(req, env);
     if (req.method === "OPTIONS") return new Response(null, { headers: cors(req) });
     const url = new URL(req.url);
     const p = url.pathname;

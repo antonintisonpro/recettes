@@ -7,6 +7,16 @@ binding = "DB"
 database_name = "recettes-db"
 database_id = "d867e3c2-a388-4020-83c9-8f4a006ff40c"
 
+# Appli « Ma santé » : base et fichiers séparés des recettes
+[[d1_databases]]
+binding = "SANTE"
+database_name = "sante-db"
+database_id = "f76c800e-30aa-4586-89be-78ac14c1d96a"
+
+[[kv_namespaces]]
+binding = "SANTE_FICHIERS"
+id = "cc9b40e13e3347d6ae41b88564830ef1"
+
 [ai]
 binding = "AI"
 

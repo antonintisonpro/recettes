@@ -5,3 +5,11 @@ Appli de recettes et de liste de courses partagée (Antonin et Léa).
 - `index.html`, `app.js`, `style.css` : l'appli (GitHub Pages).
 - `data/recettes.json` : la base de recettes (complétée chaque semaine).
 - `relais/` : le relais Cloudflare (données partagées, import de recettes). Redéployé automatiquement à chaque modification.
+
+## Ma santé (dossier `sante/`)
+
+Appli de santé familiale : https://antonintisonpro.github.io/recettes/sante/
+
+- `sante/index.html` : l'appli (PWA, à ajouter à l'écran d'accueil).
+- `relais/src/sante.js` : son API dans le même relais, routes `/sante/*`, avec une base D1 séparée (`sante-db`) et les fichiers dans KV (`sante-fichiers`). Chaque personne a son compte et son code ; inscription des proches par code d'invitation.
+- Lecture des documents : IA gratuite de Cloudflare par défaut, ou Claude si le secret `ANTHROPIC_API_KEY` est ajouté au worker.

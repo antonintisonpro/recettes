@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ma santé</title>
+<meta name="theme-color" content="#163d73">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ma santé">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1622);--soft:light-dark(#eef4fb,#16233a);--line:light-dark(#d8e2ee,#26364f);--ink:light-dark(#10223b,#e8eef7);--mut:light-dark(#566a85,#9fb0c8);--blue:light-dark(#163d73,#7fb1f2);--blueBg:light-dark(#163d73,#12305c);--acc:#ff5a4e;--ok:light-dark(#1f7a4d,#6fd3a0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:84px}
+h1,h2,h3{line-height:1.08;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 16px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.mut{color:var(--mut);font-size:14px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:var(--blueBg);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 18px}
+.wrap{max-width:900px;margin:0 auto}
+header .top{display:flex;align-items:center;gap:10px;justify-content:space-between}
+header h1{font-size:clamp(28px,7.5vw,46px);white-space:nowrap;font-weight:800;display:flex;align-items:center;gap:12px}
+.cross{width:34px;height:34px;flex:none}
+#urg{background:#fff;color:#c8261b;border:0;font-weight:800;min-height:40px;padding:0 12px}
+#q{width:100%;margin-top:12px;min-height:46px;border-radius:12px;border:0;padding:0 14px;font-size:16px;background:rgba(255,255,255,.14);color:#fff}
+#q::placeholder{color:rgba(255,255,255,.7)}
+#status{font-size:13px;opacity:.8;margin-top:8px}
+.ppl{display:flex;gap:8px;overflow-x:auto;margin-top:12px}
+.ppl button{flex:none;min-height:36px;border-radius:999px;padding:0 14px;font-size:14px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff}
+.ppl button.on{background:#fff;color:var(--blueBg);border-color:#fff}
+</style>
+<header><div class="wrap">
+  <div class="top"><h1><svg class="cross" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#ff5a4e"/><path d="M14 7h8v7h7v8h-7v7h-8v-7H7v-8h7z" fill="#fff"/></svg>Ma santé</h1><button id="urg">Urgence</button></div>
+  <input id="q" type="search" placeholder="Rechercher dans tous tes papiers…" aria-label="Rechercher">
+  <div class="ppl" id="ppl"></div>
+  <div id="status">Chargement de tes données…</div>
+</div></header>
+
+<style>
+main{max-width:900px;margin:0 auto;padding:18px 16px}
+section[data-v]{display:none}section[data-v].on{display:block}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:6px 0 14px}
+.bar h2{font-size:26px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:10px}
+.chip{flex:none;min-height:36px;border-radius:999px;padding:0 14px;font-size:14px;background:var(--soft);border-color:transparent}
+.chip.on{background:var(--blue);color:var(--bg)}
+.list{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px;border:1px solid var(--line);border-radius:16px;background:var(--bg);text-align:left;width:100%;font-weight:400}
+.date{width:54px;text-align:center;border-radius:12px;background:var(--soft);padding:6px 0;line-height:1.1}
+.date b{display:block;font-size:22px}.date span{font-size:12px;color:var(--mut)}
+.item h3{font-size:17px}.item .tag{font-size:13px;color:var(--mut)}
+.pill{font-size:12px;font-weight:700;border-radius:999px;padding:4px 10px;background:var(--soft);white-space:nowrap}
+.pill.hot{background:var(--acc);color:#fff}.pill.ok{color:var(--ok)}
+.empty{padding:22px;border:2px dashed var(--line);border-radius:16px;text-align:center;color:var(--mut)}
+.sm{min-height:36px;font-size:13px;padding:0 10px}
+h3.sec{font-size:19px;margin:22px 0 10px}
+</style>
+<main>
+
+<style>
+.todo{background:var(--soft);border-radius:20px;padding:18px;margin-bottom:18px}
+.rel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.rel:first-of-type{border-top:0}
+.rel h3{font-size:17px}.rel .k{font-size:12px;font-weight:700;color:var(--acc);text-transform:none}
+.big{font-size:clamp(40px,12vw,64px);font-weight:800;line-height:1;color:var(--acc)}
+.scan{display:flex;gap:14px;align-items:center;width:100%;text-align:left;padding:16px;border-radius:18px;border:2px solid var(--acc);margin-bottom:18px;font-weight:400}
+.scan svg{width:40px;height:40px;flex:none;stroke:var(--acc);fill:none;stroke-width:2}
+.scan b{font-size:18px;display:block}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0}
+.kpi{border:1px solid var(--line);border-radius:16px;padding:12px}.kpi b{font-size:24px;display:block}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.tiles button{min-height:64px;font-size:14px;background:var(--soft);border:0}
+</style>
+<section data-v="home" class="on">
+  <button class="scan" id="scanBtn"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg><span><b>Scanner un papier</b><span class="mut">Ordonnance, facture, résultats : l’IA remplit les champs à ta place.</span></span></button>
+  <input type="file" id="scanIn" accept="image/*,application/pdf" hidden>
+  <div class="todo">
+    <div style="display:flex;gap:14px;align-items:flex-end;margin-bottom:8px"><div class="big" id="nTodo">0</div><h2 id="todoT" style="font-size:24px">chose à faire</h2></div>
+    <div id="alerts"></div>
+  </div>
+  <div class="bar"><h2>Prochains rendez-vous</h2><button class="pri" data-add="rdv">+ Rendez-vous</button></div>
+  <div class="list" id="nextRdv"></div>
+  <div class="kpis" id="kpis"></div>
+  <h3 class="sec">Suivis réguliers</h3>
+  <div id="suivis" class="todo" style="background:none;border:1px solid var(--line)"></div>
+  <div class="tiles"><button data-go="fiche">Fiches urgence</button><button id="pdfBtn">Dossier PDF</button><button data-go="set">Famille et réglages</button></div>
+</section>
+
+<section data-v="rdv">
+  <div class="bar"><h2>Rendez-vous</h2><button class="pri" data-add="rdv">+ Ajouter</button></div>
+  <div class="chips" id="rdvF"></div>
+  <div class="list" id="rdvL"></div>
+</section>
+
+<style>
+.bars{display:grid;gap:8px}.brow{display:grid;grid-template-columns:8.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px}
+.btrack{height:14px;background:var(--soft);border-radius:7px;overflow:hidden;display:flex}.btrack i{display:block;height:100%}
+</style>
+<section data-v="docs">
+  <div class="bar"><h2>Papiers</h2><div style="display:flex;gap:8px"><button class="pri" data-add="ordo">+ Ordonnance</button><button data-add="fact">+ Facture</button></div></div>
+  <div class="chips" id="docF"></div>
+  <div class="list" id="docL"></div>
+  <h3 class="sec">Remboursements</h3>
+  <div class="chips" id="yrF"></div>
+  <div id="rbSum"></div>
+</section>
+
+<style>
+.vue{display:grid;grid-template-columns:3em repeat(3,minmax(0,1fr));gap:6px;text-align:center;font-size:15px}
+.vue b{font-size:12px;color:var(--mut)}.vue span{background:var(--soft);border-radius:8px;padding:6px 0;font-weight:600}
+#chart{width:100%;display:block}
+.cal{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:14px;font-weight:800}
+.dot.done{background:var(--ok);border-color:var(--ok);color:var(--bg)}.dot.late{border-color:var(--acc);color:var(--acc)}
+</style>
+<section data-v="suivi">
+  <div class="chips" id="subF"></div>
+  <div id="subV"></div>
+</section>
+
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.card{aspect-ratio:1.586;border-radius:18px;padding:16px;color:#fff;display:flex;flex-direction:column;justify-content:space-between;text-align:left;border:0;background:linear-gradient(135deg,#1f8a5c,#0f5a3c);position:relative;overflow:hidden;font-weight:400}
+.card.mutuelle{background:linear-gradient(135deg,#163d73,#2c66b8)}.card.autre{background:linear-gradient(135deg,#6b3fa0,#3f2366)}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.28}
+.card *{position:relative}.card h3{font-size:20px}.card .n{font-size:18px;letter-spacing:.06em;font-weight:600}
+</style>
+<section data-v="cartes">
+  <div class="bar"><h2>Mes cartes</h2><button class="pri" data-add="carte">+ Carte</button></div>
+  <div class="cards" id="cartL"></div>
+</section>
+
+<style>
+.fiche{border:2px solid var(--acc);border-radius:18px;padding:16px;margin-bottom:14px}
+.fiche h3{font-size:22px;margin-bottom:8px}
+.nums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:16px}
+.nums a{display:block;text-align:center;background:var(--acc);color:#fff;border-radius:14px;padding:10px 4px;text-decoration:none;font-size:12px}
+.nums a b{display:block;font-size:26px}
+</style>
+<section data-v="fiche">
+  <div class="bar"><h2>Fiches urgence</h2><button data-go="home">Retour</button></div>
+  <div class="nums"><a href="tel:15"><b>15</b>SAMU</a><a href="tel:112"><b>112</b>Urgences</a><a href="tel:18"><b>18</b>Pompiers</a><a href="sms:114"><b>114</b>Par SMS</a></div>
+  <div id="ficheL"></div>
+</section>
+
+<section data-v="search">
+  <div class="bar"><h2 id="sT">Résultats</h2></div>
+  <div class="list" id="sL"></div>
+</section>
+
+<section data-v="set">
+  <div class="bar"><h2>Famille et réglages</h2><button data-go="home">Retour</button></div>
+  <h3 class="sec" style="margin-top:0">Personnes suivies</h3>
+  <p class="mut">Chaque personne a ses propres rendez-vous, papiers et relances. Pour un enfant, indique sa date de naissance : le carnet (vaccins et examens obligatoires) se calcule tout seul. « Partagé » range ses données dans l'espace famille, visible par les personnes que tu invites sur cette appli en tant que contributeur.</p>
+  <div id="pplL" class="list"></div>
+  <button id="addP" style="margin-top:10px">+ Personne</button>
+  <h3 class="sec">Rythmes de suivi</h3>
+  <p class="mut">Tous les combien retourner chez chaque spécialiste, et combien de mois avant être relancé pour prendre le rendez-vous. 0 = pas de suivi.</p>
+  <div id="setL" class="list"></div>
+  <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button id="addSpec">+ Spécialité</button><button class="pri" id="saveSet">Enregistrer</button></div>
+  <p class="mut" id="setMsg"></p>
+  <h3 class="sec">Mon compte</h3>
+  <p class="mut" id="acc"></p>
+  <div class="acts"><button id="invBtn">Inviter un proche</button><button id="pinBtn">Changer mon code</button><button id="outBtn" style="color:var(--acc)">Se déconnecter</button></div>
+  <div id="invOut" class="todo" style="display:none;margin-top:12px"></div>
+  <p class="mut" style="margin-top:14px">Lecture des documents : <span id="moteur">IA du relais</span>.</p>
+</section>
+</main>
+
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:5}
+nav button{border:0;background:none;font-size:12px;font-weight:600;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 0;min-height:52px}
+nav button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button.on{color:var(--acc)}
+</style>
+<nav id="nav">
+  <button data-go="home" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Accueil</button>
+  <button data-go="rdv"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>RDV</button>
+  <button data-go="docs"><svg viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>Papiers</button>
+  <button data-go="suivi"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Suivi</button>
+  <button data-go="cartes"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cartes</button>
+</nav>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(5,12,24,.55);display:none;z-index:20;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))}
+.panel h2{font-size:24px;margin-bottom:12px}
+.f{display:grid;gap:4px;margin-bottom:12px}.f label{font-size:14px;font-weight:600;color:var(--mut)}
+.f input,.f select,.f textarea{font-size:16px;min-height:46px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--bg);width:100%}
+.row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.files{display:flex;gap:8px;flex-wrap:wrap}
+.file{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:10px;padding:4px 8px;font-size:14px;max-width:100%}
+.file img{width:44px;height:44px;object-fit:cover;border-radius:6px}
+.file a{color:var(--blue);overflow-wrap:anywhere}
+.file button{min-height:32px;padding:0 8px;border:0}
+.ai{background:var(--soft);border-radius:14px;padding:14px;white-space:pre-wrap;font-size:15px;margin-top:10px}
+.det dt{font-size:13px;color:var(--mut)}.det dd{margin:0 0 10px;font-size:17px;overflow-wrap:anywhere;white-space:pre-wrap}
+.vals{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}.vals td{padding:6px 4px;border-top:1px solid var(--line)}.vals .out{color:var(--acc);font-weight:700}
+</style>
+<div id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
+
+<style>
+#login{position:fixed;inset:0;z-index:30;background:var(--blueBg);color:#fff;display:none;overflow:auto;padding:calc(40px + env(safe-area-inset-top)) 20px 40px}
+#login.on{display:block}
+#login .box{max-width:420px;margin:0 auto}
+#login h1{font-size:40px;font-weight:800;display:flex;gap:12px;align-items:center;margin-bottom:8px}
+#login p{opacity:.85}
+#login label{display:block;font-size:14px;font-weight:600;margin:14px 0 4px;opacity:.9}
+#login input{width:100%;min-height:50px;border-radius:12px;border:0;padding:0 14px;font-size:17px;background:#fff;color:#10223b}
+#login .pri{width:100%;margin-top:18px;min-height:52px;font-size:17px}
+#login .lnk{background:none;border:0;color:#fff;text-decoration:underline;padding:0;min-height:44px;font-weight:600;margin-top:10px}
+#lmsg{min-height:24px;margin-top:12px;font-weight:600;color:#ffd2ce}
+</style>
+<div id="login"><div class="box">
+  <h1><svg class="cross" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="9" fill="#ff5a4e"/><path d="M14 7h8v7h7v8h-7v7h-8v-7H7v-8h7z" fill="#fff"/></svg>Ma santé</h1>
+  <p id="lintro">Connexion au relais…</p>
+  <form id="lform" style="display:none">
+    <div id="linv"><label for="l_inv">Code d'invitation</label><input id="l_inv" autocomplete="off" autocapitalize="characters"></div>
+    <label for="l_name">Prénom</label><input id="l_name" autocomplete="username" required>
+    <label for="l_code">Code personnel (6 caractères minimum)</label><input id="l_code" type="password" autocomplete="current-password" required>
+    <div id="lconf"><label for="l_code2">Confirme le code</label><input id="l_code2" type="password" autocomplete="new-password"></div>
+    <button class="pri" id="lgo">Continuer</button>
+    <button type="button" class="lnk" id="lswitch"></button>
+    <div id="lmsg"></div>
+  </form>
+</div></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const fd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>fd(new Date());
+const pd=s=>{if(!s)return null;const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const addM=(s,m)=>{const d=pd(s);d.setMonth(d.getMonth()+m);return fd(d)};
+const addD=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return fd(d)};
+const MOIS=['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const nice=s=>{const d=pd(s);return d?d.getDate()+' '+MOIS[d.getMonth()]+' '+d.getFullYear():''};
+const num=v=>Number(String(v??'').replace(',','.'))||0;
+const eur=n=>num(n).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+
+const DEF_SPECS=[
+ {name:'Dentiste',m:12,lead:6,for:'tous'},{name:'Ophtalmologue',m:24,lead:6,for:'adulte'},{name:'Médecin généraliste',m:12,lead:1,for:'adulte'},
+ {name:'Prise de sang',m:12,lead:1,for:'adulte'},{name:'Dermatologue',m:24,lead:4,for:'adulte'},{name:'Gynécologue',m:0,lead:0,for:'adulte'},
+ {name:'Kinésithérapeute',m:0,lead:0,for:'tous'},{name:'Pédiatre',m:0,lead:0,for:'enfant'},{name:'Autre',m:0,lead:0,for:'tous'}];
+const DEF_PEOPLE=[{name:'Moi',type:'adulte'},{name:'Léa',type:'adulte'},{name:'Bébé',type:'enfant',birth:'',shared:false}];
+const CATS=['Généraliste','Dentiste','Ophtalmo / lunettes','Pharmacie','Kiné','Pédiatre','Spécialiste','Laboratoire','Autre'];
+const KIND={rdv:'Rendez-vous',ordo:'Ordonnance',fact:'Facture',ana:'Résultats d\'analyse',carte:'Carte',trt:'Traitement',vac:'Vaccin',vue:'Lunettes / lentilles',fiche:'Fiche urgence'};
+const VACS=['DTP (diphtérie, tétanos, polio)','dTcaP (avec coqueluche)','Grippe','Covid-19','Hépatite B','ROR','HPV','Méningocoque','Zona','Autre'];
+/* Calendrier officiel 2026 (service-public.fr, calendrier vaccinal HAS) */
+const CARNET=[
+ ['e8j',0,8,'Examen des 8 jours','1er certificat de santé','ex'],['e2s',0,14,'Examen de la 2e semaine','','ex'],
+ ['e1m',1,0,'Examen du 1er mois','','ex'],
+ ['v2m',2,0,'Vaccins 2 mois','DTCaP-Hib-Hépatite B + Pneumocoque','va'],['rota',2,0,'Rotavirus (recommandé)','Par la bouche, 2 ou 3 doses selon le vaccin','va'],['e2m',2,0,'Examen du 2e mois','','ex'],
+ ['v3m',3,0,'Vaccin 3 mois','Méningocoque B','va'],['e3m',3,0,'Examen du 3e mois','','ex'],
+ ['v4m',4,0,'Vaccins 4 mois','DTCaP-Hib-Hépatite B + Pneumocoque','va'],['e4m',4,0,'Examen du 4e mois','','ex'],
+ ['v5m',5,0,'Vaccin 5 mois','Méningocoque B','va'],['e5m',5,0,'Examen du 5e mois','','ex'],
+ ['v6m',6,0,'Vaccin 6 mois','Méningocoques ACWY','va'],
+ ['e8m',8,0,'Examen des 8 mois','2e certificat de santé','ex'],
+ ['v11m',11,0,'Vaccins 11 mois','DTCaP-Hib-Hépatite B + Pneumocoque (rappel)','va'],['e11m',11,0,'Examen des 11 mois','','ex'],
+ ['v12m',12,0,'Vaccins 12 mois','ROR + Méningocoques ACWY + Méningocoque B','va'],['e12m',12,0,'Examen des 12 mois','','ex'],
+ ['v16m',16,0,'Vaccin 16-18 mois','ROR (2e dose)','va'],['e16m',16,0,'Examen 16-18 mois','','ex'],
+ ['e23m',23,0,'Examen 23-24 mois','3e certificat de santé','ex'],
+ ['e3a',36,0,'Examen des 3 ans','','ex'],['e4a',48,0,'Examen des 4 ans','','ex'],['e5a',60,0,'Examen des 5 ans','','ex'],
+ ['v6a',72,0,'Rappel 6 ans','DTCaP','va'],['e6a',72,0,'Examen des 6 ans','','ex'],
+ ['v11a',132,0,'Rappel 11-13 ans','dTcaP','va']];
+
+let priv=[],shar=[],items=[],specs=DEF_SPECS.map(x=>({...x})),people=DEF_PEOPLE.map(x=>({...x}));
+let db=null,assets=null,sample=null,dl=true,base='me',loaded=false,shLoaded=false;
+const RELAIS='https://recettes-relais.antonintisonpro.workers.dev/sante';
+const LSg=k=>{try{return localStorage.getItem(k)}catch(e){return null}},LSs=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
+let tok=LSg('sante_tok')||'',me=null,famille=[],premier=true;
+const furl=id=>RELAIS+'/fichiers/'+encodeURIComponent(id)+'?t='+tok;
+async function api(path,opt={}){
+ const r=await fetch(RELAIS+path,{...opt,headers:{...(opt.headers||{}),...(tok?{Authorization:'Bearer '+tok}:{})}});
+ const j=await r.json().catch(()=>({}));
+ if(r.status===401&&tok&&!/connexion|inscription/.test(path)){logout();}
+ if(!r.ok)throw Object.assign(new Error(j.error||'Erreur réseau'),{status:r.status});return j}
+const jput=(path,o)=>api(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
+const toDataURL=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
+async function shrink(blob,max,q){try{const bm=await createImageBitmap(blob);const s=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const o=await new Promise(r=>c.toBlob(r,'image/jpeg',q));return o||blob}catch(e){return blob}}
+async function saveFile(name,blob){
+ if(/\.ics$/.test(name)){const t=await blob.text();location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(t);return}
+ const f=new File([blob],name,{type:blob.type});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
+let cur='Tous',rdvFilter='À venir',docFilter='Tout',sub='Analyses',yr=String(new Date().getFullYear()),marker='';
+
+/* ---------- personnes ---------- */
+const persons=()=>{const n=people.map(p=>p.name);for(const i of items)if(i.who&&!n.includes(i.who))n.push(i.who);return n};
+const cDoc=n=>items.find(i=>i.kind==='carnet'&&i.who===n);
+const pOf=n=>{const p=people.find(p=>p.name===n);if(p)return p;const c=cDoc(n);return c?{name:n,type:'enfant',birth:c.birth||'',shared:c._loc==='shared'}:{name:n,type:'adulte'}};
+const isSh=w=>!!pOf(w).shared||shar.some(i=>i.who===w);
+const vis=i=>cur==='Tous'||(i.who||'Moi')===cur;
+const V=k=>items.filter(i=>i.kind===k&&vis(i));
+const whoTag=i=>cur==='Tous'&&persons().length>1?(i.who||'Moi'):'';
+
+/* ---------- navigation ---------- */
+let view='home';
+const go=v=>{view=v;document.querySelectorAll('section[data-v]').forEach(s=>s.classList.toggle('on',s.dataset.v===v));
+ document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.go===v));window.scrollTo(0,0);if(v==='set')renderSet();render()};
+document.addEventListener('click',e=>{
+ const t=e.target;
+ const g=t.closest('[data-go]');if(g){go(g.dataset.go);return}
+ const a=t.closest('[data-add]');if(a){openForm(a.dataset.add,a.dataset.pre?JSON.parse(a.dataset.pre):{});return}
+ const o=t.closest('[data-open]');if(o){openView(o.dataset.open);return}
+ const f=t.closest('[data-rf]');if(f){rdvFilter=f.dataset.rf;render();return}
+ const df=t.closest('[data-df]');if(df){docFilter=df.dataset.df;render();return}
+ const y=t.closest('[data-yr]');if(y){yr=y.dataset.yr;render();return}
+ const sb=t.closest('[data-sub]');if(sb){sub=sb.dataset.sub;render();return}
+ const mk=t.closest('[data-mk]');if(mk){marker=mk.dataset.mk;render();return}
+ const pp=t.closest('[data-p]');if(pp){cur=pp.dataset.p;render();return}
+ const ic=t.closest('[data-ics]');if(ic){icsRel(ic.dataset.ics,ic.dataset.w);return}
+ const ck=t.closest('[data-ck]');if(ck){toggleCarnet(ck.dataset.w,ck.dataset.ck);return}
+ const fi=t.closest('[data-fiche]');if(fi){openFiche(fi.dataset.fiche);return}
+});
+$('#urg').onclick=()=>go('fiche');
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')close()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+const close=()=>{$('#sheet').classList.remove('on');$('#panel').innerHTML=''};
+const open=html=>{$('#panel').innerHTML=html;$('#sheet').classList.add('on');$('#panel').scrollTop=0};
+$('#q').addEventListener('input',()=>{const q=$('#q').value.trim();if(q){if(view!=='search'){prevView=view;go('search')}else render()}else go(prevView||'home')});
+let prevView='home';
+
+/* ---------- relances et alertes ---------- */
+function relances(){
+ const t=today(),out=[];
+ for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;const ty=pOf(w).type;
+  for(const s of specs){if(!(s.m>0))continue;const fr=s.for||'adulte';if(fr!=='tous'&&fr!==ty)continue;
+   const r=items.filter(i=>i.kind==='rdv'&&i.spec===s.name&&i.date&&(i.who||'Moi')===w).sort((a,b)=>a.date<b.date?1:-1);
+   if(!r.length){out.push({w,s,state:'none'});continue}
+   const last=r[0],due=addM(last.date,s.m),rem=addM(due,-s.lead);
+   out.push({w,s,last,due,rem,state:last.date>=t?'booked':rem<=t?'hot':'wait'});
+  }}
+ return out;
+}
+function carnetFor(w){const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(p.type!=='enfant'||!p.birth)return[];const done=(items.find(i=>i.kind==='carnet'&&i.who===w)||{}).done||{};
+ return CARNET.map(([k,m,d,l,s,ty])=>{let due=addM(p.birth,m);if(d)due=addD(p.birth,d);return{k,l,s,ty,due,done:done[k]||''}})}
+function alerts(){
+ const t=today(),A=[];
+ for(const r of relances())if(r.state==='hot')A.push({k:'Rendez-vous',w:r.w,t:'Prendre RDV : '+r.s.name,d:`Contrôle à prévoir vers le ${nice(r.due)}. Dernier passage : ${nice(r.last.date)}.`,btn:`<button class="sm" data-add="rdv" data-pre='${esc(JSON.stringify({spec:r.s.name,who:r.w}))}'>+ RDV</button>`});
+ for(const i of V('trt'))if(i.end&&i.end>=addD(t,-3)&&i.end<=addD(t,7))A.push({k:'Traitement',w:i.who,t:'Renouveler : '+i.title,d:`Le traitement se termine le ${nice(i.end)}. Pense à l'ordonnance si tu dois le continuer.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const i of V('ordo'))if(i.until&&i.until>=t&&i.until<=addD(t,15))A.push({k:'Ordonnance',w:i.who,t:'Ordonnance bientôt expirée : '+(i.title||i.cat),d:`Valable jusqu'au ${nice(i.until)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const i of V('fact'))if((i.rb||'attente')==='attente'&&num(i.amount)>0&&i.date&&i.date<=addD(t,-30))A.push({k:'Remboursement',w:i.who,t:'Pas encore remboursé : '+(i.title||i.cat||'facture'),d:`${eur(i.amount)} payés le ${nice(i.date)}. Vérifie sur ameli et ta mutuelle.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const i of V('vac'))if(i.next&&i.next<=addD(t,60))A.push({k:'Vaccin',w:i.who,t:'Rappel : '+i.title,d:`Prévu le ${nice(i.next)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;for(const c of carnetFor(w))if(!c.done&&c.due<=addD(t,14))A.push({k:'Carnet '+w,w,t:c.l,d:(c.s?c.s+'. ':'')+(c.due<t?'Prévu le '+nice(c.due)+', à faire ou à cocher.':'Prévu le '+nice(c.due)+'.'),btn:`<button class="sm" data-ck="${esc(c.k)}" data-w="${esc(w)}">Fait</button>`})}
+ return A;
+}
+
+/* ---------- rendu ---------- */
+const dbox=s=>{const d=pd(s);return d?`<div class="date"><b>${d.getDate()}</b><span>${MOIS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}</span></div>`:'<div class="date"><b>–</b></div>'};
+const rest=f=>num(f.amount)-num(f.secu)-num(f.mut);
+const rowHTML=i=>{
+ let t='',s=[],p='';const w=whoTag(i);
+ if(i.kind==='rdv'){t=i.spec||'Rendez-vous';s=[i.time,i.title,i.lieu,w];p=i.date>=today()?'<span class="pill ok">À venir</span>':''}
+ if(i.kind==='ordo'){t=i.title||'Ordonnance';s=[i.cat,i.doc,w];const n=items.filter(f=>f.kind==='fact'&&f.link===i.id).length;p=`<span class="pill">Ordo.${n?' · '+n+' fact.':''}</span>`}
+ if(i.kind==='fact'){t=i.title||'Facture';s=[eur(i.amount),i.cat,w];const rb=i.rb||'attente';p=rb==='attente'?'<span class="pill">En attente</span>':`<span class="pill ${rest(i)>0.009?'':'ok'}">Reste ${eur(rest(i))}</span>`}
+ if(i.kind==='ana'){t=i.title||'Prise de sang';s=[i.lab,w];const o=(i.values||[]).filter(outR).length;p=i.ai?`<span class="pill ${o?'hot':'ok'}">${o?o+' hors norme':'Expliquée'}</span>`:'<span class="pill">À expliquer</span>'}
+ if(i.kind==='trt'){t=i.title;s=[i.poso,w];const on=!i.end||i.end>=today();p=`<span class="pill ${on?'ok':''}">${on?'En cours':'Terminé'}</span>`}
+ if(i.kind==='vac'){t=i.title;s=[i.next?'Rappel '+nice(i.next):'',w];p=''}
+ if(i.kind==='vue'){t='Correction';s=[`OD ${i.odS||'–'} · OG ${i.ogS||'–'}`,w];p=i.lens?'<span class="pill">Lentilles</span>':''}
+ if(i.kind==='carte'){t=i.title;s=[i.num,w]}
+ return `<button class="item" data-open="${esc(i.id)}">${dbox(i.date)}<div><h3>${esc(t)}</h3><div class="tag">${esc(s.filter(Boolean).join(' · '))}</div></div>${p}</button>`;
+};
+const empty=t=>`<div class="empty">${esc(t)}</div>`;
+const chips=(arr,on,attr)=>arr.map(f=>`<button class="chip ${f===on?'on':''}" data-${attr}="${esc(f)}">${esc(f)}</button>`).join('');
+
+function render(){
+ const t=today();
+ $('#ppl').innerHTML=['Tous',...persons()].map(n=>`<button class="${n===cur?'on':''}" data-p="${esc(n)}">${esc(n)}</button>`).join('');
+ /* accueil */
+ const A=alerts();
+ $('#nTodo').textContent=A.length;$('#todoT').textContent=A.length>1?'choses à faire':'chose à faire';
+ $('#alerts').innerHTML=A.map(a=>`<div class="rel"><div><div class="k">${esc(a.k)}${cur==='Tous'&&a.w?' · '+esc(a.w):''}</div><h3>${esc(a.t)}</h3><div class="mut">${esc(a.d)}</div></div>${a.btn}</div>`).join('')||'<p class="mut">Rien d\'urgent. Tout est à jour.</p>';
+ const R=relances().filter(r=>r.state!=='hot');
+ $('#suivis').innerHTML=R.map(r=>{let txt,b='';
+  if(r.state==='booked')txt=`RDV prévu le ${nice(r.last.date)}, puis relance le ${nice(addM(addM(r.last.date,r.s.m),-r.s.lead))}.`;
+  else if(r.state==='wait'){txt=`Relance le ${nice(r.rem)} pour un contrôle vers ${nice(r.due)}.`;b=`<button class="sm" data-ics="${esc(r.s.name)}" data-w="${esc(r.w)}">+ Calendrier</button>`}
+  else{txt=`Aucun RDV noté. Ajoute le dernier pour lancer le suivi (tous les ${r.s.m} mois).`;b=`<button class="sm" data-add="rdv" data-pre='${esc(JSON.stringify({spec:r.s.name,who:r.w}))}'>+ RDV</button>`}
+  return `<div class="rel"><div><h3>${esc(r.s.name)}${cur==='Tous'?' <span class="mut">· '+esc(r.w)+'</span>':''}</h3><div class="mut">${esc(txt)}</div></div>${b}</div>`}).join('')||'<p class="mut">Aucun suivi actif.</p>';
+ const nx=V('rdv').filter(r=>r.date>=t).sort((a,b)=>a.date.localeCompare(b.date));
+ $('#nextRdv').innerHTML=nx.slice(0,4).map(rowHTML).join('')||empty('Aucun rendez-vous à venir.');
+ const facts=V('fact');
+ $('#kpis').innerHTML=`<div class="kpi"><b>${V('trt').filter(i=>!i.end||i.end>=t).length}</b><span class="mut">traitements en cours</span></div><div class="kpi"><b>${facts.filter(f=>(f.rb||'attente')==='attente').length}</b><span class="mut">rembours. en attente</span></div><div class="kpi"><b style="font-size:20px">${esc(eur(facts.filter(f=>(f.date||'').startsWith(String(new Date().getFullYear()))).reduce((s,f)=>s+rest(f),0)))}</b><span class="mut">reste à charge ${new Date().getFullYear()}</span></div>`;
+ /* rdv */
+ const rdv=V('rdv');
+ $('#rdvF').innerHTML=chips(['À venir','Passés',...specs.map(s=>s.name).filter(n=>rdv.some(r=>r.spec===n))],rdvFilter,'rf');
+ const rl=rdvFilter==='À venir'?rdv.filter(r=>r.date>=t).sort((a,b)=>a.date.localeCompare(b.date)):rdvFilter==='Passés'?rdv.filter(r=>r.date<t).sort((a,b)=>b.date.localeCompare(a.date)):rdv.filter(r=>r.spec===rdvFilter).sort((a,b)=>b.date.localeCompare(a.date));
+ $('#rdvL').innerHTML=rl.map(rowHTML).join('')||empty('Rien ici pour le moment.');
+ /* papiers */
+ const docs=items.filter(i=>(i.kind==='ordo'||i.kind==='fact')&&vis(i));
+ $('#docF').innerHTML=chips(['Tout','Ordonnances','Factures','En attente',...CATS.filter(c=>docs.some(d=>d.cat===c))],docFilter,'df');
+ const dlst=docs.filter(d=>docFilter==='Tout'||(docFilter==='Ordonnances'&&d.kind==='ordo')||(docFilter==='Factures'&&d.kind==='fact')||(docFilter==='En attente'&&d.kind==='fact'&&(d.rb||'attente')==='attente')||d.cat===docFilter).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+ $('#docL').innerHTML=dlst.map(rowHTML).join('')||empty('Aucun papier ici. Utilise « Scanner un papier » sur l\'accueil.');
+ const yrs=[...new Set([String(new Date().getFullYear()),...facts.map(f=>(f.date||'').slice(0,4)).filter(Boolean)])].sort().reverse();
+ $('#yrF').innerHTML=chips(yrs,yr,'yr');
+ const fy=facts.filter(f=>(f.date||'').startsWith(yr)),byC={};
+ for(const f of fy){const c=f.cat||'Autre';byC[c]=byC[c]||{a:0,s:0,m:0};byC[c].a+=num(f.amount);byC[c].s+=num(f.secu);byC[c].m+=num(f.mut)}
+ const mx=Math.max(1,...Object.values(byC).map(v=>v.a));
+ const tot=fy.reduce((s,f)=>s+num(f.amount),0),ts=fy.reduce((s,f)=>s+num(f.secu),0),tm=fy.reduce((s,f)=>s+num(f.mut),0);
+ $('#rbSum').innerHTML=fy.length?`<div class="kpis" style="margin-top:0"><div class="kpi"><b style="font-size:20px">${esc(eur(tot))}</b><span class="mut">payé</span></div><div class="kpi"><b style="font-size:20px">${esc(eur(ts+tm))}</b><span class="mut">remboursé</span></div><div class="kpi"><b style="font-size:20px;color:var(--acc)">${esc(eur(tot-ts-tm))}</b><span class="mut">reste à charge</span></div></div><div class="bars">${Object.entries(byC).sort((a,b)=>b[1].a-a[1].a).map(([c,v])=>`<div class="brow"><span>${esc(c)}</span><div class="btrack" style="width:${(v.a/mx*100).toFixed(1)}%"><i style="width:${(v.s/v.a*100||0).toFixed(1)}%;background:#1f8a5c"></i><i style="width:${(v.m/v.a*100||0).toFixed(1)}%;background:#2c66b8"></i><i style="flex:1;background:var(--acc)"></i></div><span class="mut">${esc(eur(v.a))}</span></div>`).join('')}</div><p class="mut">Vert : Sécu · Bleu : mutuelle · Rouge : reste à charge</p>`:'<p class="mut">Aucune facture sur cette année.</p>';
+ /* suivi */
+ const subs=['Analyses','Courbes','Traitements','Vaccins','Lunettes',...(persons().some(w=>pOf(w).type==='enfant'&&(cur==='Tous'||cur===w))?['Carnet enfant']:[])];
+ if(!subs.includes(sub))sub='Analyses';
+ $('#subF').innerHTML=chips(subs,sub,'sub');
+ $('#subV').innerHTML=renderSub();
+ if(sub==='Courbes')drawChart();
+ /* cartes */
+ $('#cartL').innerHTML=V('carte').map(c=>{const f=(c.files||[]).find(x=>/^image/.test(x.type));
+  return `<button class="card ${esc(c.ctype)}" data-open="${esc(c.id)}">${f?`<img src="${esc(furl(f.id))}" alt="">`:''}<div><div style="opacity:.8;font-size:14px">${esc(c.ctype==='vitale'?'Assurance Maladie':c.ctype==='mutuelle'?'Mutuelle':'Carte')}</div><h3>${esc(c.title)}</h3></div><div><div class="n">${esc(c.num||'')}</div><div style="font-size:14px">${esc(c.who||'')}</div></div></button>`}).join('')||empty('Ajoute ta carte Vitale et ta carte de mutuelle (photo recto/verso).');
+ /* fiches */
+ $('#ficheL').innerHTML=persons().filter(w=>cur==='Tous'||w===cur).map(w=>{const f=items.find(i=>i.kind==='fiche'&&i.who===w)||{};const tr=items.filter(i=>i.kind==='trt'&&i.who===w&&(!i.end||i.end>=t)).map(i=>i.title+(i.poso?' ('+i.poso+')':'')).join(', ');
+  const L=[['Groupe sanguin',f.blood],['Allergies',f.allergies],['Traitements en cours',tr],['Antécédents',f.hist],['Médecin traitant',[f.doc,f.docTel].filter(Boolean).join(' · ')],['À prévenir',f.contacts],['Notes',f.notes]].filter(x=>x[1]);
+  return `<div class="fiche"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>${esc(w)}</h3><button class="sm" data-fiche="${esc(w)}">Modifier</button></div>${L.length?`<dl class="det">${L.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:'<p class="mut">Fiche vide. Ajoute groupe sanguin, allergies, médecin traitant et contacts.</p>'}</div>`}).join('');
+ /* recherche */
+ if(view==='search'){const q=$('#q').value.trim().toLowerCase();
+  const res=items.filter(i=>!['carnet','fiche','settings'].includes(i.kind)&&vis(i)&&JSON.stringify([i.title,i.spec,i.cat,i.doc,i.lieu,i.lab,i.notes,i.meds,i.who,i.num,i.poso,i.ai]).toLowerCase().includes(q)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  $('#sT').textContent=res.length+' résultat'+(res.length>1?'s':'');$('#sL').innerHTML=res.map(rowHTML).join('')||empty('Aucun résultat.')}
+}
+
+const outR=v=>v&&typeof v.v==='number'&&((typeof v.lo==='number'&&v.v<v.lo)||(typeof v.hi==='number'&&v.v>v.hi));
+const mkey=n=>String(n||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+function renderSub(){
+ const t=today();
+ if(sub==='Analyses')return `<div class="bar"><h2>Analyses</h2><button class="pri" data-add="ana">+ Résultats</button></div><p class="mut" style="margin-top:-6px">Ajoute la photo ou le PDF des résultats, puis « Expliquer avec l’IA ». Les valeurs sont gardées pour tracer les courbes. L'explication ne remplace pas l'avis de ton médecin.</p><div class="list">${V('ana').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Ajoute tes derniers résultats de prise de sang.')}</div>`;
+ if(sub==='Courbes'){const an=V('ana').filter(a=>(a.values||[]).length);const M={};
+  for(const a of an)for(const v of a.values){const k=mkey(v.n);if(!k||typeof v.v!=='number')continue;(M[k]=M[k]||{n:v.n,u:v.u,pts:[]}).pts.push({d:a.date,v:v.v,lo:v.lo,hi:v.hi,who:a.who})}
+  const keys=Object.keys(M).sort((a,b)=>M[b].pts.length-M[a].pts.length||a.localeCompare(b));
+  if(!keys.length)return `<h2 style="font-size:26px;margin-bottom:10px">Courbes</h2>`+empty('Fais expliquer au moins une analyse par l’IA : ses valeurs apparaîtront ici.');
+  if(!M[marker])marker=keys[0];const m=M[marker];m.pts.sort((a,b)=>(a.d||'').localeCompare(b.d||''));
+  return `<h2 style="font-size:26px;margin-bottom:10px">Courbes</h2><div class="chips">${keys.map(k=>`<button class="chip ${k===marker?'on':''}" data-mk="${esc(k)}">${esc(M[k].n)}</button>`).join('')}</div><h3 style="font-size:20px">${esc(m.n)} <span class="mut">${esc(m.u||'')}</span></h3><svg id="chart" height="230" role="img" aria-label="${esc(m.n)}"></svg><table class="vals">${m.pts.slice().reverse().map(p=>`<tr><td>${esc(nice(p.d))}${cur==='Tous'&&p.who?' · '+esc(p.who):''}</td><td class="${outR(p)?'out':''}">${esc(p.v)} ${esc(m.u||'')}</td><td class="mut">${p.lo!=null||p.hi!=null?esc((p.lo??'…')+' – '+(p.hi??'…')):''}</td></tr>`).join('')}</table>`}
+ if(sub==='Traitements'){const L=V('trt').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const on=L.filter(i=>!i.end||i.end>=t),off=L.filter(i=>i.end&&i.end<t);
+  return `<div class="bar"><h2>Traitements</h2><button class="pri" data-add="trt">+ Traitement</button></div><div class="list">${on.map(rowHTML).join('')||empty('Aucun traitement en cours.')}</div>${off.length?`<h3 class="sec">Terminés</h3><div class="list">${off.map(rowHTML).join('')}</div>`:''}`}
+ if(sub==='Vaccins')return `<div class="bar"><h2>Vaccins</h2><button class="pri" data-add="vac">+ Vaccin</button></div><p class="mut" style="margin-top:-6px">Adultes : rappel DTP à 25, 45 et 65 ans, puis tous les 10 ans. Grippe et Covid-19 chaque année selon l'âge et la situation. Les vaccins des enfants sont dans « Carnet enfant ».</p><div class="list">${V('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Note tes derniers vaccins (regarde ton carnet de vaccination ou Mon espace santé).')}</div>`;
+ if(sub==='Lunettes'){const L=V('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const W=[...new Set(L.map(i=>i.who||'Moi'))];
+  return `<div class="bar"><h2>Lunettes et lentilles</h2><button class="pri" data-add="vue">+ Correction</button></div>${W.map(w=>{const v=L.find(i=>(i.who||'Moi')===w);return `<div class="todo"><h3 style="font-size:19px;margin-bottom:8px">${esc(w)} <span class="mut">· ${esc(nice(v.date))}</span></h3>${vueGrid(v)}${v.until?`<p class="mut">Ordonnance valable jusqu'au ${esc(nice(v.until))}</p>`:''}</div>`}).join('')}<div class="list">${L.map(rowHTML).join('')||empty('Note ta correction actuelle (elle est sur ton ordonnance de lunettes).')}</div>`}
+ if(sub==='Carnet enfant'){return persons().filter(w=>pOf(w).type==='enfant'&&(cur==='Tous'||cur===w)).map(w=>{const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(!p.birth)return `<div class="todo"><h3 style="font-size:20px">${esc(w)}</h3><p>Indique sa date de naissance dans « Famille et réglages » pour calculer son carnet.</p><button data-go="set">Ouvrir les réglages</button></div>`;
+  const C=carnetFor(w);return `<div class="bar"><h2>Carnet de ${esc(w)}</h2><button class="sm" data-ckall="${esc(w)}">Tout cocher jusqu'à aujourd'hui</button></div><p class="mut" style="margin-top:-6px">Vaccins obligatoires et examens de santé selon le calendrier officiel 2026. Touche le rond pour cocher.</p>${C.map(c=>`<div class="cal"><button class="dot ${c.done?'done':c.due<t?'late':''}" data-ck="${esc(c.k)}" data-w="${esc(w)}" aria-label="Cocher ${esc(c.l)}" style="min-height:28px;padding:0">${c.done?'✓':''}</button><div><b>${esc(c.l)}</b> <span class="pill">${c.ty==='va'?'Vaccin':'Examen'}</span><div class="mut">${esc([c.s,c.done?'Fait le '+nice(c.done):'Prévu le '+nice(c.due)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}`}).join('')}
+ return '';
+}
+const vueGrid=v=>`<div class="vue"><b></b><b>Sphère</b><b>Cylindre</b><b>Axe</b><b>OD</b><span>${esc(v.odS||'–')}</span><span>${esc(v.odC||'–')}</span><span>${esc(v.odA||'–')}</span><b>OG</b><span>${esc(v.ogS||'–')}</span><span>${esc(v.ogC||'–')}</span><span>${esc(v.ogA||'–')}</span></div>${v.add?`<p class="mut">Addition : ${esc(v.add)}</p>`:''}`;
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ckall]');if(!b)return;const w=b.dataset.ckall;const doc=carnetDoc(w);const t=today();
+ for(const c of carnetFor(w))if(!c.done&&c.due<=t)doc.done[c.k]=c.due;save(doc)});
+
+/* ---------- courbe ---------- */
+let ro=null;
+function drawChart(){const svg=$('#chart');if(!svg)return;if(!ro){ro=new ResizeObserver(()=>{if($('#chart'))paint()});}ro.disconnect();ro.observe(svg);paint()}
+function paint(){const svg=$('#chart');if(!svg)return;const W=svg.clientWidth||340,H=230,P={l:44,r:14,t:14,b:30};
+ const an=V('ana').filter(a=>(a.values||[]).length),pts=[];let lo=null,hi=null;
+ for(const a of an)for(const v of a.values)if(mkey(v.n)===marker&&typeof v.v==='number'){pts.push({d:a.date,v:v.v});if(typeof v.lo==='number')lo=v.lo;if(typeof v.hi==='number')hi=v.hi}
+ pts.sort((a,b)=>(a.d||'').localeCompare(b.d||''));if(!pts.length){svg.innerHTML='';return}
+ const vs=pts.map(p=>p.v).concat([lo,hi].filter(x=>x!=null));let y0=Math.min(...vs),y1=Math.max(...vs);const pd_=(y1-y0)*.15||Math.abs(y1)*.1||1;y0-=pd_;y1+=pd_;
+ const ts=pts.map(p=>pd(p.d)?.getTime()||0);const x0=Math.min(...ts),x1=Math.max(...ts);
+ const X=tm=>x1===x0?(P.l+(W-P.l-P.r)/2):P.l+(tm-x0)/(x1-x0)*(W-P.l-P.r),Y=v=>P.t+(1-(v-y0)/(y1-y0))*(H-P.t-P.b);
+ const cs=getComputedStyle(document.body),ink=cs.color;let s='';
+ if(lo!=null||hi!=null){const a=Y(hi??y1),b=Y(lo??y0);s+=`<rect x="${P.l}" y="${a}" width="${W-P.l-P.r}" height="${Math.max(0,b-a)}" fill="#1f8a5c" opacity=".14"/>`}
+ for(let k=0;k<=3;k++){const v=y0+(y1-y0)*k/3;s+=`<line x1="${P.l}" x2="${W-P.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="currentColor" opacity=".12"/><text x="${P.l-6}" y="${Y(v)+4}" font-size="12" text-anchor="end" fill="currentColor" opacity=".7">${esc(+v.toFixed(v<10?2:0))}</text>`}
+ s+=`<polyline fill="none" stroke="#ff5a4e" stroke-width="3" points="${pts.map((p,k)=>X(ts[k])+','+Y(p.v)).join(' ')}"/>`;
+ pts.forEach((p,k)=>{const out=(lo!=null&&p.v<lo)||(hi!=null&&p.v>hi);s+=`<circle cx="${X(ts[k])}" cy="${Y(p.v)}" r="5" fill="${out?'#ff5a4e':'#163d73'}" stroke="#fff" stroke-width="2"/>`});
+ const lab=[0,pts.length-1].filter((v,k,a)=>a.indexOf(v)===k);for(const k of lab){const d=pd(pts[k].d);if(d)s+=`<text x="${X(ts[k])}" y="${H-8}" font-size="12" text-anchor="${pts.length>1?(k?'end':'start'):'middle'}" fill="currentColor" opacity=".7">${esc(MOIS[d.getMonth()]+' '+d.getFullYear())}</text>`}
+ svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color=ink;svg.innerHTML=s}
+
+/* ---------- formulaires ---------- */
+const fld=(k,l,v,type='text',extra='')=>`<div class="f"><label for="x_${k}">${l}</label><input id="x_${k}" name="${k}" type="${type}" value="${esc(v)}" ${extra}></div>`;
+const sel=(k,l,v,opts)=>`<div class="f"><label for="x_${k}">${l}</label><select id="x_${k}" name="${k}">${opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('')}</select></div>`;
+const area=(k,l,v,r=3)=>`<div class="f"><label for="x_${k}">${l}</label><textarea id="x_${k}" name="${k}" rows="${r}">${esc(v)}</textarea></div>`;
+const who=v=>sel('who','Pour qui',v||(cur!=='Tous'?cur:'Moi'),persons());
+let pending=[];
+const filesBox=(ai)=>`<div class="f"><label>Fichiers (photo ou PDF)</label><div class="files" id="fbox"></div><input type="file" id="fin" accept="image/*,application/pdf" multiple style="min-height:auto;border:0;padding:6px 0">${ai&&sample?'<button type="button" id="fillAi">Remplir automatiquement depuis le fichier</button>':''}<div class="mut" id="fmsg"></div></div>`;
+function drawFiles(){const b=$('#fbox');if(!b)return;b.innerHTML=pending.map((f,k)=>`<span class="file">${/^image/.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:''}<a href="${esc(furl(f.id))}" target="_blank" rel="noopener">${esc(f.name)}</a><button type="button" data-rm="${k}" aria-label="Retirer">✕</button></span>`).join('');
+ b.querySelectorAll('[data-rm]').forEach(x=>x.onclick=()=>{pending.splice(+x.dataset.rm,1);drawFiles()})}
+async function upload(f){let b=f,type=f.type||'application/octet-stream',name=f.name||'photo.jpg';
+ if(/^image\//.test(type)){b=await shrink(f,2200,.85);if(b!==f){type='image/jpeg';name=name.replace(/\.[a-z0-9]+$/i,'')+'.jpg'}}
+ const r=await api('/fichiers',{method:'POST',headers:{'Content-Type':type,'X-Nom':encodeURIComponent(name)},body:b});return{id:r.id,name,type:r.type||type}}
+function bindFiles(kind){const i=$('#fin');if(!i)return;drawFiles();
+ if(!assets){i.disabled=true;$('#fmsg').textContent='Ajout de fichiers indisponible ici.';return}
+ i.onchange=async()=>{for(const f of i.files){$('#fmsg').textContent='Envoi de '+f.name+'…';
+  try{pending.push(await upload(f));drawFiles();$('#fmsg').textContent=''}catch(e){$('#fmsg').textContent=(e&&e.message)||'Envoi impossible.'}}i.value=''};
+ const b=$('#fillAi');if(b)b.onclick=async()=>{if(!pending.length){$('#fmsg').textContent='Ajoute d\'abord une photo ou un PDF.';return}
+  b.disabled=true;$('#fmsg').textContent='L’IA lit le document…';
+  try{const r=await readDoc(pending);const o=mapScan(r,kind);const fm=$('#frm');for(const[k,v]of Object.entries(o)){const el=fm.elements[k];if(el&&v!==''&&v!=null&&!el.value)el.value=v}$('#fmsg').textContent='Champs remplis. Vérifie avant d\'enregistrer.'}
+  catch(e){$('#fmsg').textContent=errMsg(e)}b.disabled=false}}
+
+function openForm(kind,it={}){
+ const isNew=!it.id;pending=(it.files||[]).slice();
+ let h=`<h2>${isNew?'Ajouter':'Modifier'} : ${esc(KIND[kind])}</h2>${it._scan?'<p class="mut" style="margin-top:-6px">Pré-rempli par l’IA à partir du scan. Vérifie avant d\'enregistrer.</p>':''}<form id="frm">`;
+ const specOpts=specs.map(s=>s.name);
+ if(kind==='rdv')h+=sel('spec','Spécialité',it.spec||specOpts[0],specOpts)+`<div class="row2">${fld('date','Date',it.date||today(),'date','required')}${fld('time','Heure',it.time,'time')}</div>`+fld('title','Praticien',it.title)+fld('lieu','Lieu',it.lieu)+who(it.who)+area('notes','Notes',it.notes);
+ if(kind==='ordo')h+=fld('title','Objet (ex. lunettes, antibiotique)',it.title)+sel('cat','Catégorie',it.cat||CATS[0],CATS)+`<div class="row2">${fld('date','Date',it.date||today(),'date')}${fld('until','Valable jusqu\'au',it.until,'date')}</div>`+fld('doc','Médecin',it.doc)+who(it.who)+area('meds','Médicaments (un par ligne, avec la posologie)',it.meds,4)+area('notes','Notes',it.notes)+filesBox(true);
+ if(kind==='fact'){const links=items.filter(i=>(i.kind==='rdv'||i.kind==='ordo')&&vis(i)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(i=>[i.id,(i.kind==='rdv'?'RDV ':'Ordo. ')+(i.spec||i.title||'')+' – '+nice(i.date)]);
+  h+=fld('title','Objet',it.title)+sel('cat','Catégorie',it.cat||CATS[0],CATS)+`<div class="row2">${fld('date','Date',it.date||today(),'date')}${fld('amount','Montant payé (€)',it.amount,'text','inputmode="decimal"')}</div>`+sel('rb','Remboursement',it.rb||'attente',[['attente','En attente'],['recu','Reçu'],['aucun','Pas de remboursement']])+`<div class="row2">${fld('secu','Remboursé Sécu (€)',it.secu,'text','inputmode="decimal"')}${fld('mut','Remboursé mutuelle (€)',it.mut,'text','inputmode="decimal"')}</div>`+sel('link','Liée à',it.link||'',[['','Aucun lien'],...links])+who(it.who)+filesBox(true)}
+ if(kind==='ana')h+=fld('title','Type',it.title||'Prise de sang')+`<div class="row2">${fld('date','Date',it.date||today(),'date')}${fld('lab','Laboratoire',it.lab)}</div>`+who(it.who)+area('vals','Valeurs (si tu préfères les taper)',it.vals)+filesBox(false);
+ if(kind==='trt'){const ords=items.filter(i=>i.kind==='ordo'&&vis(i)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(i=>[i.id,(i.title||i.cat)+' – '+nice(i.date)]);
+  h+=fld('title','Médicament',it.title,'text','required')+fld('poso','Posologie (ex. 1 comprimé matin et soir)',it.poso)+`<div class="row2">${fld('date','Début',it.date||today(),'date')}${fld('end','Fin (vide si au long cours)',it.end,'date')}</div>`+sel('link','Ordonnance',it.link||'',[['','Aucune'],...ords])+who(it.who)+area('notes','Notes',it.notes)}
+ if(kind==='vac')h+=sel('title','Vaccin',it.title||VACS[0],VACS)+`<div class="row2">${fld('date','Date de l\'injection',it.date||today(),'date')}${fld('years','Rappel dans (années)',it.years??'','number','min="0" inputmode="numeric"')}</div>`+fld('next','Ou date du rappel',it.next,'date')+who(it.who)+fld('lot','Lot / lieu',it.lot)+filesBox(false);
+ if(kind==='vue')h+=`${fld('date','Date de l\'ordonnance',it.date||today(),'date')}<p class="mut">Œil droit (OD)</p><div class="row3">${fld('odS','Sphère',it.odS)}${fld('odC','Cylindre',it.odC)}${fld('odA','Axe',it.odA)}</div><p class="mut">Œil gauche (OG)</p><div class="row3">${fld('ogS','Sphère',it.ogS)}${fld('ogC','Cylindre',it.ogC)}${fld('ogA','Axe',it.ogA)}</div><div class="row2">${fld('add','Addition',it.add)}${fld('until','Valable jusqu\'au',it.until,'date')}</div>`+area('lens','Lentilles (marque, rayon, diamètre)',it.lens,2)+who(it.who)+filesBox(true);
+ if(kind==='carte')h+=sel('ctype','Type',it.ctype||'vitale',[['vitale','Carte Vitale'],['mutuelle','Carte de mutuelle'],['autre','Autre carte']])+fld('title','Nom (ex. Carte Vitale, nom de la mutuelle)',it.title||'')+fld('num','Numéro',it.num)+who(it.who)+fld('tel','Téléphone / site',it.tel)+area('notes','Notes (n° adhérent, tiers payant…)',it.notes)+filesBox(false);
+ if(kind==='fiche')h+=`<input type="hidden" name="who" value="${esc(it.who)}">`+sel('blood','Groupe sanguin',it.blood||'',['','A+','A−','B+','B−','AB+','AB−','O+','O−'])+area('allergies','Allergies',it.allergies,2)+area('hist','Antécédents (opérations, maladies)',it.hist,2)+`<div class="row2">${fld('doc','Médecin traitant',it.doc)}${fld('docTel','Téléphone',it.docTel,'tel')}</div>`+area('contacts','Personnes à prévenir (nom et téléphone)',it.contacts,2)+area('notes','Notes',it.notes,2);
+ h+=`<div class="acts"><button class="pri" type="submit">Enregistrer</button><button type="button" id="cnl">Annuler</button>${isNew||kind==='fiche'?'':'<button type="button" id="del" style="margin-left:auto;color:var(--acc)">Supprimer</button>'}</div><p class="mut" id="fmsg2"></p></form>`;
+ open(h);bindFiles(kind);
+ $('#cnl').onclick=close;
+ if($('#del'))$('#del').onclick=async e=>{if(e.target.dataset.c!=='1'){e.target.dataset.c='1';e.target.textContent='Confirmer la suppression';return}await remove(it);close()};
+ $('#frm').onsubmit=async e=>{e.preventDefault();const o={...it,kind,files:pending.slice()};delete o._scan;
+  for(const el of e.target.elements)if(el.name)o[el.name]=el.value.trim();
+  if(kind==='vac'&&!o.next&&num(o.years)>0&&o.date)o.next=addM(o.date,num(o.years)*12);
+  if(kind==='fact'&&(num(o.secu)||num(o.mut))&&o.rb==='attente')o.rb='recu';
+  if(!o.id){o.id=uid();o.created=Date.now()}
+  if(await save(o))close();else $('#fmsg2').textContent='Enregistrement impossible pour le moment.'};
+}
+function openFiche(w){openForm('fiche',items.find(i=>i.kind==='fiche'&&i.who===w)||{id:'fiche_'+slug(w),who:w,kind:'fiche'})}
+
+function openView(id){
+ const i=items.find(x=>x.id===id);if(!i)return;
+ const rows=[];const add=(l,v)=>{if(v)rows.push(`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`)};
+ add('Date',nice(i.date)+(i.time?' à '+i.time:''));add('Spécialité',i.spec);add('Catégorie',i.cat);add(i.kind==='rdv'?'Praticien':'Médecin',i.kind==='rdv'?i.title:i.doc);add('Lieu',i.lieu);add('Laboratoire',i.lab);add('Posologie',i.poso);add('Fin',nice(i.end));add('Rappel',nice(i.next));add('Lot / lieu',i.lot);add('Numéro',i.num);add('Contact',i.tel);add('Valable jusqu\'au',nice(i.until));add('Pour',i.who);
+ if(i.kind==='fact'){add('Montant',eur(i.amount));add('Remboursement',{attente:'En attente',recu:'Reçu',aucun:'Aucun'}[i.rb||'attente']);add('Remboursé Sécu',eur(i.secu));add('Remboursé mutuelle',eur(i.mut));add('Reste à charge',eur(rest(i)))}
+ const l=items.find(x=>x.id===i.link);if(l)add('Liée à',(l.spec||l.title||l.cat)+' – '+nice(l.date));
+ add('Lentilles',i.lens);add('Notes',i.notes);
+ let h=`<h2>${esc(i.kind==='rdv'?i.spec:i.kind==='vue'?'Lunettes / lentilles':i.title||KIND[i.kind])}</h2>${i.kind==='vue'?vueGrid(i):''}<dl class="det" style="margin-top:10px">${rows.join('')}</dl>`;
+ if(i.kind==='ordo'&&i.meds){h+=`<h3 style="margin:6px 0 8px">Médicaments</h3>`+i.meds.split('\n').filter(x=>x.trim()).map((m,k)=>`<div class="rel"><div>${esc(m)}</div><button class="sm" data-med="${k}">Suivre</button></div>`).join('')}
+ const linked=items.filter(f=>f.link===i.id&&f.id!==i.id);
+ if(linked.length)h+=`<h3 style="margin:14px 0 8px">Liés</h3><div class="list">${linked.map(rowHTML).join('')}</div>`;
+ if((i.files||[]).length)h+=`<h3 style="margin:14px 0 8px">Fichiers</h3><div class="files">${i.files.map(f=>`<a class="file" href="${esc(furl(f.id))}" target="_blank" rel="noopener">${/^image/.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:''}${esc(f.name)}</a>`).join('')}</div>`;
+ if(i.kind==='ana'){h+=(i.values||[]).length?`<table class="vals">${i.values.map(v=>`<tr><td>${esc(v.n)}</td><td class="${outR(v)?'out':''}">${esc(v.v)} ${esc(v.u||'')}</td><td class="mut">${v.lo!=null||v.hi!=null?esc((v.lo??'…')+' – '+(v.hi??'…')):''}</td></tr>`).join('')}</table>`:'';h+=`<div class="ai" id="aiOut">${i.ai?esc(i.ai):'Pas encore d\'explication.'}</div><p class="mut" id="aiMsg"></p>`}
+ h+=`<div class="acts"><button class="pri" id="edit">Modifier</button>${i.kind==='rdv'&&dl?'<button id="cal">+ Calendrier iPhone</button>':''}${i.kind==='ana'&&sample?`<button id="aiGo">${i.ai?'Réexpliquer':'Expliquer avec l’IA'}</button>`:''}${i.kind==='ordo'||i.kind==='rdv'?`<button id="addF">+ Facture liée</button>`:''}<button id="cls">Fermer</button></div>`;
+ open(h);
+ $('#cls').onclick=close;$('#edit').onclick=()=>openForm(i.kind,i);
+ if($('#addF'))$('#addF').onclick=()=>openForm('fact',{link:i.id,cat:i.cat||catOf(i.spec),who:i.who,date:today()});
+ if($('#cal'))$('#cal').onclick=()=>icsRdv(i);
+ if($('#aiGo'))$('#aiGo').onclick=()=>explain(i);
+ document.querySelectorAll('[data-med]').forEach(b=>b.onclick=()=>{const m=i.meds.split('\n').filter(x=>x.trim())[+b.dataset.med];const[n,...r]=m.split(/\s[–-]\s/);openForm('trt',{title:n.trim(),poso:r.join(' – ').trim(),link:i.id,who:i.who,date:i.date||today()})});
+}
+const catOf=s=>({'Dentiste':'Dentiste','Ophtalmologue':'Ophtalmo / lunettes','Médecin généraliste':'Généraliste','Kinésithérapeute':'Kiné','Pédiatre':'Pédiatre','Prise de sang':'Laboratoire'})[s]||'Spécialiste';
+
+/* ---------- carnet ---------- */
+function carnetDoc(w){const c=items.find(i=>i.kind==='carnet'&&i.who===w);return c?{...c,done:{...(c.done||{})}}:{id:'carnet_'+slug(w),kind:'carnet',who:w,done:{}}}
+function toggleCarnet(w,k){const d=carnetDoc(w);if(d.done[k])delete d.done[k];else d.done[k]=today();save(d)}
+
+/* ---------- calendrier (.ics) ---------- */
+const icsEsc=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
+async function dlIcs(name,ev){
+ if(!dl)return;const st=new Date(),stamp=st.getUTCFullYear()+pad(st.getUTCMonth()+1)+pad(st.getUTCDate())+'T'+pad(st.getUTCHours())+pad(st.getUTCMinutes())+'00Z';
+ const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ma sante//FR','BEGIN:VEVENT','UID:'+uid()+'@masante','DTSTAMP:'+stamp,...ev,'END:VEVENT','END:VCALENDAR'].join('\r\n');
+ try{await saveFile(name+'.ics',new Blob([txt],{type:'text/calendar'}))}catch(e){}
+}
+function icsRdv(i){const d=i.date.replace(/-/g,'');let ev;
+ if(i.time){const[h,m]=i.time.split(':').map(Number);const e=pd(i.date);e.setHours(h+1,m);ev=['DTSTART:'+d+'T'+pad(h)+pad(m)+'00','DTEND:'+fd(e).replace(/-/g,'')+'T'+pad(e.getHours())+pad(e.getMinutes())+'00']}
+ else ev=['DTSTART;VALUE=DATE:'+d,'DTEND;VALUE=DATE:'+addD(i.date,1).replace(/-/g,'')];
+ ev.push('SUMMARY:'+icsEsc('RDV '+i.spec+(i.title?' – '+i.title:'')+(i.who&&i.who!=='Moi'?' ('+i.who+')':'')),'LOCATION:'+icsEsc(i.lieu),'BEGIN:VALARM','TRIGGER:-P1D','ACTION:DISPLAY','DESCRIPTION:Rappel RDV','END:VALARM');
+ dlIcs('rdv-'+slug(i.spec),ev)}
+function icsRel(name,w){const r=relances().find(x=>x.s.name===name&&x.w===w);if(!r||!r.rem)return;
+ dlIcs('relance-'+slug(name),['DTSTART;VALUE=DATE:'+r.rem.replace(/-/g,''),'DTEND;VALUE=DATE:'+addD(r.rem,1).replace(/-/g,''),'SUMMARY:'+icsEsc('Prendre RDV '+name+(w!=='Moi'?' ('+w+')':'')),'DESCRIPTION:'+icsEsc('Contrôle à prévoir vers le '+nice(r.due)),'BEGIN:VALARM','TRIGGER:PT9H','ACTION:DISPLAY','DESCRIPTION:Prendre RDV','END:VALARM'])}
+
+/* ---------- Claude : lecture de documents ---------- */
+let pdfjs=null;
+const loadScript=src=>new Promise((ok,ko)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=ko;document.head.appendChild(s)});
+async function loadPdf(){if(pdfjs)return pdfjs;await loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js');pdfjs=window.pdfjsLib;pdfjs.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';return pdfjs}
+async function toImages(files,max){const out=[];
+ for(const f of files){if(out.length>=max)break;const b=await (await fetch(furl(f.id))).blob();const ty=f.type||b.type;
+  if(/^image/.test(ty)){out.push(await toDataURL(await shrink(b,1600,.82)));continue}
+  if(/pdf/.test(ty)){const lib=await loadPdf();const doc=await lib.getDocument({data:await b.arrayBuffer()}).promise;
+   for(let p=1;p<=doc.numPages&&out.length<max;p++){const pg=await doc.getPage(p),vp=pg.getViewport({scale:1.5}),c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;out.push(c.toDataURL('image/jpeg',.82))}}}
+ return out}
+const errMsg=e=>(e&&e.message==='noimg')?'Aucune image lisible dans ce fichier.':(e instanceof SyntaxError)?'L’IA a mal formaté sa réponse, réessaie.':(e&&e.message)||'Lecture impossible pour le moment.';
+async function askJSON(prompt,imgs,tier){
+ const r=await api('/ia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt,images:imgs})});
+ if(r.moteur){LSs('sante_moteur',r.moteur);const m=$('#moteur');if(m)m.textContent=r.moteur==='claude'?'Claude':'IA gratuite Cloudflare'}
+ const t=String(r.text||'').replace(/```json|```/g,'');const m=t.match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t)}
+async function readDoc(files){
+ const imgs=await toImages(files,6);if(!imgs.length)throw new Error('noimg');
+ return askJSON(`Tu lis un document médical français (photo ou scan). Réponds uniquement avec un objet JSON :
+{"type":"ordonnance"|"facture"|"analyse"|"rendez-vous"|"lunettes"|"autre","date":"AAAA-MM-JJ ou vide","titre":"objet court, ex. Antibiotique, Consultation, Monture + verres","categorie":un de ${JSON.stringify(CATS)},"medecin":"nom du praticien ou vide","specialite":un de ${JSON.stringify(specs.map(s=>s.name))} ou vide,"montant":nombre payé ou null,"secu":nombre remboursé Assurance Maladie ou null,"mutuelle":nombre remboursé mutuelle ou null,"labo":"laboratoire ou vide","valable_jusqu_au":"AAAA-MM-JJ ou vide","medicaments":["Nom dosage – posologie et durée"],"od":{"sphere":"","cylindre":"","axe":""},"og":{"sphere":"","cylindre":"","axe":""},"addition":""}
+N'invente rien : laisse vide ou null ce qui n'est pas lisible. Pour une ordonnance de lunettes, type "lunettes".`,imgs,'default')}
+function mapScan(r,kind){const o={date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.date:'',title:r.titre||'',cat:CATS.includes(r.categorie)?r.categorie:'',doc:r.medecin||'',lab:r.labo||'',until:/^\d{4}-\d{2}-\d{2}$/.test(r.valable_jusqu_au||'')?r.valable_jusqu_au:''};
+ if(r.montant!=null)o.amount=String(r.montant).replace('.',',');if(r.secu!=null)o.secu=String(r.secu).replace('.',',');if(r.mutuelle!=null)o.mut=String(r.mutuelle).replace('.',',');
+ if((r.medicaments||[]).length)o.meds=r.medicaments.join('\n');if(specs.some(s=>s.name===r.specialite))o.spec=r.specialite;
+ if(r.od){o.odS=r.od.sphere||'';o.odC=r.od.cylindre||'';o.odA=r.od.axe||''}if(r.og){o.ogS=r.og.sphere||'';o.ogC=r.og.cylindre||'';o.ogA=r.og.axe||''}if(r.addition)o.add=r.addition;
+ if(kind==='ana'&&!o.title)o.title='Prise de sang';return o}
+const scanIn=$('#scanIn');
+$('#scanBtn').onclick=()=>scanIn.click();
+scanIn.onchange=async()=>{const f=scanIn.files[0];scanIn.value='';if(!f)return;
+ open(`<h2>Scan en cours</h2><p id="scMsg">Envoi du fichier…</p>`);
+ try{const file=await upload(f);if(!sample){openForm('ordo',{files:[file]});return}
+  $('#scMsg').textContent='L’IA lit le document…';const r=await readDoc([file]);
+  const kind={ordonnance:'ordo',facture:'fact',analyse:'ana','rendez-vous':'rdv',lunettes:'vue'}[r.type]||'ordo';
+  const o=mapScan(r,kind);if(kind==='rdv'&&!o.date)o.date=today();if(kind==='fact')o.rb=(r.secu||r.mutuelle)?'recu':'attente';
+  openForm(kind,{...o,files:[file],who:cur!=='Tous'?cur:'Moi',_scan:1})}
+ catch(e){const m=$('#scMsg');if(m)m.textContent=errMsg(e)+' Tu peux remplir le formulaire à la main.';setTimeout(()=>{if($('#scMsg'))openForm('ordo',{})},1800)}};
+
+async function explain(i){
+ const out=$('#aiOut'),msg=$('#aiMsg'),btn=$('#aiGo');btn.disabled=true;msg.textContent='Lecture des résultats…';
+ try{
+  const imgs=await toImages(i.files||[],6);
+  if(!imgs.length&&!i.vals){msg.textContent='Ajoute une photo, un PDF ou tape les valeurs avant de demander une explication.';btn.disabled=false;return}
+  msg.textContent='L’IA analyse tes résultats, ça peut prendre une minute…';
+  const prev=V('ana').filter(a=>a.id!==i.id&&a.date<i.date&&(a.who||'Moi')===(i.who||'Moi')&&(a.values||[]).length).sort((a,b)=>b.date.localeCompare(a.date))[0];
+  const r=await askJSON(`Tu expliques des résultats d'analyse biologique à un adulte non médecin, en français simple.
+Analyse : ${i.title||'Prise de sang'} du ${nice(i.date)}${i.lab?', laboratoire '+i.lab:''}.
+${i.vals?'Valeurs saisies :\n'+i.vals+'\n':''}${imgs.length?'Les images jointes sont les pages du compte rendu.\n':''}${prev?'Résultats précédents ('+nice(prev.date)+') pour comparer : '+JSON.stringify(prev.values.map(v=>[v.n,v.v,v.u]))+'\n':''}
+Réponds uniquement avec un objet JSON :
+{"valeurs":[{"nom":"nom français standard du marqueur, ex. Hémoglobine, Cholestérol LDL, Ferritine, Glycémie à jeun, TSH","valeur":nombre,"unite":"g/dL","min":nombre ou null,"max":nombre ou null}],
+"explication":"texte brut sans markdown, avec ces parties séparées par une ligne vide : EN BREF (2-3 phrases). HORS DES NORMES : pour chaque valeur hors de l'intervalle du labo, la valeur, la norme, à quoi sert ce marqueur et les causes courantes, bénignes comme plus sérieuses, sans diagnostic. ÉVOLUTION : ce qui a changé depuis l'analyse précédente s'il y en a une. DANS LES NORMES : liste courte regroupée (sang, foie, reins, lipides, glycémie, thyroïde…). QUESTIONS POUR LE MÉDECIN. Si une valeur est très éloignée de la norme, dis clairement de contacter rapidement son médecin. Termine en rappelant que seule l'interprétation du médecin fait foi."}
+Ne reprends que les valeurs visibles, n'en invente aucune. min et max sont les bornes de référence du labo.`,imgs,'complex');
+  const values=(r.valeurs||[]).filter(v=>v&&v.nom&&typeof v.valeur==='number').map(v=>({n:String(v.nom),v:v.valeur,u:v.unite||'',lo:typeof v.min==='number'?v.min:null,hi:typeof v.max==='number'?v.max:null}));
+  const ai=String(r.explication||'');out.textContent=ai;msg.textContent='';
+  await save({...i,ai,values});openView(i.id);
+ }catch(e){msg.textContent=errMsg(e)}
+ if($('#aiGo'))$('#aiGo').disabled=false}
+
+/* ---------- dossier PDF ---------- */
+$('#pdfBtn').onclick=()=>{open(`<h2>Dossier PDF</h2><p class="mut">Un résumé à envoyer à un nouveau médecin : fiche urgence, traitements, vaccins, lunettes, dernières analyses, rendez-vous et ordonnances.</p><form id="pf">${sel('who','Pour qui',cur!=='Tous'?cur:'Moi',persons())}<div class="acts"><button class="pri">Créer le PDF</button><button type="button" id="pc">Annuler</button></div><p class="mut" id="pm"></p></form>`);
+ $('#pc').onclick=close;$('#pf').onsubmit=async e=>{e.preventDefault();const w=e.target.elements.who.value;$('#pm').textContent='Création…';
+  try{await makePdf(w);$('#pm').textContent='PDF prêt.'}catch(err){$('#pm').textContent=dl?'Création impossible pour le moment.':'Le téléchargement n\'est pas disponible ici.'}}};
+async function makePdf(w){
+ if(!dl)throw 0;if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+ const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});let y=18;const t=today();
+ const clean=s=>String(s??'').replace(/[–—]/g,'-').replace(/€/g,' EUR').replace(/[^\x00-\xFFŒœ]/g,'');
+ const line=(s,sz=10,b=false,c=[16,34,59])=>{doc.setFont('helvetica',b?'bold':'normal');doc.setFontSize(sz);doc.setTextColor(...c);for(const l of doc.splitTextToSize(clean(s),180)){if(y>282){doc.addPage();y=18}doc.text(l,15,y);y+=sz*.45}};
+ const H=s=>{y+=4;line(s,13,true,[200,38,27]);y+=1};
+ line('Dossier médical - '+w,20,true);line('Édité le '+nice(t),10,false,[86,106,133]);
+ const of=k=>items.filter(i=>i.kind===k&&(i.who||'Moi')===w);
+ const f=items.find(i=>i.kind==='fiche'&&i.who===w)||{};
+ H('Informations essentielles');[['Groupe sanguin',f.blood],['Allergies',f.allergies],['Antécédents',f.hist],['Médecin traitant',[f.doc,f.docTel].filter(Boolean).join(' - ')],['Personnes à prévenir',f.contacts]].forEach(([a,b])=>line(a+' : '+(b||'non renseigné')));
+ H('Traitements en cours');const tr=of('trt').filter(i=>!i.end||i.end>=t);tr.length?tr.forEach(i=>line('- '+i.title+(i.poso?' : '+i.poso:'')+(i.date?' (depuis le '+nice(i.date)+')':''))):line('Aucun');
+ H('Vaccins');const vc=of('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||''));vc.length?vc.forEach(i=>line('- '+i.title+' : '+nice(i.date)+(i.next?' (rappel '+nice(i.next)+')':''))):line('Non renseigné');
+ const cn=carnetFor(w).filter(c=>c.done);if(cn.length){H('Carnet de santé');cn.forEach(c=>line('- '+c.l+(c.s?' ('+c.s+')':'')+' : '+nice(c.done)))}
+ const vu=of('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];if(vu){H('Correction visuelle ('+nice(vu.date)+')');line(`OD : sph ${vu.odS||'-'} cyl ${vu.odC||'-'} axe ${vu.odA||'-'}   OG : sph ${vu.ogS||'-'} cyl ${vu.ogC||'-'} axe ${vu.ogA||'-'}${vu.add?'   Add '+vu.add:''}`);if(vu.lens)line('Lentilles : '+vu.lens)}
+ const an=of('ana').filter(a=>(a.values||[]).length).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
+ if(an.length){H('Dernières analyses');an.forEach(a=>{line(nice(a.date)+(a.lab?' - '+a.lab:''),11,true);a.values.forEach(v=>line(`${outR(v)?'! ':'  '}${v.n} : ${v.v} ${v.u||''}${v.lo!=null||v.hi!=null?'  (réf. '+(v.lo??'…')+' - '+(v.hi??'…')+')':''}`,9))})}
+ H('Rendez-vous des 2 dernières années');const rv=of('rdv').filter(r=>r.date>=addM(t,-24)).sort((a,b)=>b.date.localeCompare(a.date));rv.length?rv.forEach(r=>line('- '+nice(r.date)+' : '+r.spec+(r.title?' ('+r.title+')':'')+(r.notes?' - '+r.notes:''))):line('Aucun');
+ H('Ordonnances');const od=of('ordo').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,15);od.length?od.forEach(o=>line('- '+nice(o.date)+' : '+(o.title||o.cat)+(o.doc?' - Dr '+o.doc:'')+(o.meds?' : '+o.meds.replace(/\n/g,' ; '):''))):line('Aucune');
+ await saveFile('dossier-medical-'+slug(w)+'.pdf',doc.output('blob'));
+}
+
+/* ---------- réglages ---------- */
+let eP=[],eS=[];
+const inp='min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);width:100%';
+function renderSet(){eP=people.map(x=>({...x}));eS=specs.map(x=>({...x}));drawSet()}
+function drawSet(){
+ $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row2"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Partagé avec la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
+ $('#setL').innerHTML=eS.map((s,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div style="display:grid;gap:8px"><input aria-label="Spécialité" data-sk="${k}" data-f="name" value="${esc(s.name)}" style="${inp}"><div class="row3"><label class="mut">Tous les (mois)<input type="number" min="0" data-sk="${k}" data-f="m" value="${esc(s.m)}" style="${inp}"></label><label class="mut">Relance (mois avant)<input type="number" min="0" data-sk="${k}" data-f="lead" value="${esc(s.lead)}" style="${inp}"></label><label class="mut">Pour<select data-sk="${k}" data-f="for" style="${inp}">${[['tous','Tous'],['adulte','Adultes'],['enfant','Enfants']].map(([v,l])=>`<option value="${v}" ${(s.for||'adulte')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><button data-sx="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
+ document.querySelectorAll('[data-pk]').forEach(x=>x.oninput=x.onchange=()=>{eP[+x.dataset.pk][x.dataset.f]=x.type==='checkbox'?x.checked:x.value});
+ document.querySelectorAll('[data-sk]').forEach(x=>x.oninput=x.onchange=()=>{const f=x.dataset.f;eS[+x.dataset.sk][f]=f==='m'||f==='lead'?Number(x.value)||0:x.value});
+ document.querySelectorAll('[data-px]').forEach(x=>x.onclick=()=>{eP.splice(+x.dataset.px,1);drawSet()});
+ document.querySelectorAll('[data-sx]').forEach(x=>x.onclick=()=>{eS.splice(+x.dataset.sx,1);drawSet()})}
+$('#addP').onclick=()=>{eP.push({name:'Nouvelle personne',type:'adulte'});drawSet()};
+$('#addSpec').onclick=()=>{eS.push({name:'Nouvelle spécialité',m:12,lead:3,for:'adulte'});drawSet()};
+$('#saveSet').onclick=async()=>{
+ const P=eP.filter(p=>p.name.trim()).map(p=>({...p,name:p.name.trim()})),S=eS.filter(s=>s.name.trim());
+ if(!db){$('#setMsg').textContent='Connecte-toi d\'abord.';return}
+ $('#setMsg').textContent='Enregistrement…';
+ try{await jput('/items/me/settings',{kind:'settings',specs:S,people:P});people=P;specs=S;
+  const mv=items.filter(i=>i._loc&&i._loc!==(isSh(i.who)?'shared':base));for(const i of mv)await save({...i});
+  for(const p of P)if(p.type==='enfant'&&p.birth){const c=carnetDoc(p.name);if(c.birth!==p.birth){c.birth=p.birth;await save(c)}}
+  $('#setMsg').textContent='';go('home')}catch(e){$('#setMsg').textContent='Enregistrement impossible pour le moment.'}};
+
+/* ---------- données ---------- */
+const strip=o=>{const c={};for(const[k,v]of Object.entries(o))if(!k.startsWith('_'))c[k]=v;return JSON.parse(JSON.stringify(c))};
+async function save(o){if(!db)return false;const loc=isSh(o.who)?'shared':'me';
+ try{await jput('/items/'+loc+'/'+encodeURIComponent(o.id),strip(o));if(o._loc&&o._loc!==loc){try{await api('/items/'+o._loc+'/'+encodeURIComponent(o.id),{method:'DELETE'})}catch(e){}}
+  const n={...o,_loc:loc};
+  priv=priv.filter(x=>x.id!==o.id);shar=shar.filter(x=>x.id!==o.id);(loc==='shared'?shar:priv).push(n);
+  merge();return true}catch(e){return false}}
+async function remove(o){if(!db)return;try{await api('/items/'+(o._loc||'me')+'/'+encodeURIComponent(o.id),{method:'DELETE'});if(o._loc==='shared')shar=shar.filter(x=>x.id!==o.id);else priv=priv.filter(x=>x.id!==o.id);merge()}catch(e){}}
+const merge=()=>{items=[...priv,...shar];render()};
+
+
+/* ---------- chargement et connexion ---------- */
+let lmode='login',polling=null;
+async function load(){
+ try{const r=await api('/items');const arr=[],sh=[];let st=null;
+  for(const v of r.items){if(v._loc==='me'&&v.id==='settings'){st=v;continue}(v._loc==='shared'?sh:arr).push(v)}
+  if(st){if((st.specs||[]).length)specs=st.specs.map(x=>({...x}));if((st.people||[]).length)people=st.people.map(x=>({...x}))}
+  priv=arr;shar=sh;loaded=true;$('#status').textContent='Connecté : '+me.name+'. Tes données sont privées, sauf les personnes partagées.';merge();
+ }catch(e){if(tok)$('#status').textContent=navigator.onLine===false?'Hors ligne : reconnecte-toi à internet pour voir tes données.':'Impossible de joindre le relais pour le moment.'}}
+async function start(){
+ try{const m=await api('/moi');me=m.me;famille=m.famille;premier=m.premier}catch(e){if(!tok)return showLogin();$('#status').textContent='Impossible de joindre le relais pour le moment.';setTimeout(start,15000);return}
+ if(!premier){const autres=famille.filter(n=>n!==me.name);people=[{name:'Moi',type:'adulte'},...autres.map(n=>({name:n,type:'adulte'})),{name:'Bébé',type:'enfant',birth:'',shared:true}]}
+ db=assets=sample=true;$('#login').classList.remove('on');
+ $('#acc').textContent='Connecté en tant que '+me.name+'. Famille inscrite : '+famille.join(', ')+'.';
+ const mo=LSg('sante_moteur');if(mo)$('#moteur').textContent=mo==='claude'?'Claude':'IA gratuite Cloudflare';
+ await load();clearInterval(polling);polling=setInterval(()=>{if(document.visibilityState==='visible'&&!$('#sheet').classList.contains('on'))load()},60000);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&db&&!$('#sheet').classList.contains('on'))load()});
+function logout(){tok='';LSs('sante_tok',null);db=assets=sample=null;priv=[];shar=[];items=[];clearInterval(polling);render();showLogin()}
+async function showLogin(){
+ $('#login').classList.add('on');$('#lform').style.display='none';$('#lintro').textContent='Connexion au relais…';
+ let n=1;try{n=(await api('/etat')).comptes}catch(e){$('#lintro').textContent='Impossible de joindre le relais. Vérifie ta connexion puis rouvre l\'appli.';return}
+ setMode(n===0?'first':'login');
+}
+function setMode(m){lmode=m;$('#lform').style.display='block';$('#lmsg').textContent='';
+ $('#linv').style.display=m==='invite'?'block':'none';$('#lconf').style.display=m==='login'?'none':'block';
+ $('#lintro').textContent=m==='first'?'Bienvenue. Crée ton compte : ton prénom et un code personnel que toi seul connais.':m==='invite'?'Un proche t\'a invité. Entre le code d\'invitation, ton prénom et choisis ton code personnel.':'Entre ton prénom et ton code personnel.';
+ $('#l_code').autocomplete=m==='login'?'current-password':'new-password';
+ $('#lswitch').style.display=m==='first'?'none':'inline';$('#lswitch').textContent=m==='invite'?'J\'ai déjà un compte':'J\'ai un code d\'invitation';
+ $('#lgo').textContent=m==='login'?'Se connecter':'Créer mon compte'}
+$('#lswitch').onclick=()=>setMode(lmode==='invite'?'login':'invite');
+$('#lform').onsubmit=async e=>{e.preventDefault();const name=$('#l_name').value.trim(),code=$('#l_code').value;
+ if(lmode!=='login'&&code!==$('#l_code2').value){$('#lmsg').textContent='Les deux codes ne sont pas identiques.';return}
+ $('#lgo').disabled=true;$('#lmsg').textContent='';
+ try{const r=lmode==='login'?await api('/connexion',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,code})})
+   :await api('/inscription',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,code,invite:$('#l_inv').value.trim()})});
+  tok=r.token;LSs('sante_tok',tok);$('#l_code').value=$('#l_code2').value='';await start()}
+ catch(err){$('#lmsg').textContent=err.message}
+ $('#lgo').disabled=false};
+$('#outBtn').onclick=async()=>{try{await api('/deconnexion',{method:'POST'})}catch(e){}logout()};
+$('#invBtn').onclick=async()=>{const o=$('#invOut');o.style.display='block';o.textContent='Création du code…';
+ try{const r=await api('/invitation',{method:'POST'});const lien=location.href.split('#')[0];
+  o.innerHTML=`<p style="margin:0 0 6px">Code d'invitation, valable 7 jours et une seule fois :</p><div style="font-size:32px;font-weight:800;letter-spacing:.12em">${esc(r.code)}</div><p class="mut">Envoie-le avec le lien de l'appli : ${esc(lien)}. À l'ouverture, ton proche touche « J'ai un code d'invitation ».</p><button class="sm" id="cpInv">Copier le message</button>`;
+  $('#cpInv').onclick=async()=>{const t=`Voici l'appli Ma santé : ${lien}\nOuvre-la dans Safari, touche « J'ai un code d'invitation » et entre ce code : ${r.code}\nAjoute-la ensuite à ton écran d'accueil : Partager puis « Sur l'écran d'accueil ».`;
+   try{if(navigator.share){await navigator.share({text:t});return}await navigator.clipboard.writeText(t);$('#cpInv').textContent='Copié'}catch(e){}}}
+ catch(e){o.textContent=e.message}};
+$('#pinBtn').onclick=()=>{open(`<h2>Changer mon code</h2><form id="pinF">${fld('ancien','Code actuel','','password')}${fld('nouveau','Nouveau code (6 caractères min.)','','password')}<div class="acts"><button class="pri">Enregistrer</button><button type="button" id="pinC">Annuler</button></div><p class="mut" id="pinM"></p></form>`);
+ $('#pinC').onclick=close;$('#pinF').onsubmit=async e=>{e.preventDefault();try{await api('/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ancien:e.target.elements.ancien.value,nouveau:e.target.elements.nouveau.value})});close()}catch(err){$('#pinM').textContent=err.message}}};
+
+render();
+if(tok)start();else showLogin();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

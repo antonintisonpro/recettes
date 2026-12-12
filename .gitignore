@@ -1,1 +1,4 @@
 __pycache__/
+relais/node_modules/
+relais/.wrangler/
+relais/package*.json
