@@ -86,7 +86,9 @@ h3.sec{font-size:19px;margin:22px 0 10px}
 .tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .tiles button{min-height:64px;font-size:14px;background:var(--soft);border:0}
 </style>
+<style>#pinfo{margin:0 0 14px}#pinfo h2{font-size:clamp(30px,8vw,40px)}.bdg{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--acc);color:#fff;font-size:12px;font-weight:800;padding:0 5px;margin-left:4px}</style>
 <section data-v="home" class="on">
+  <div id="pinfo"></div>
   <button class="scan" id="scanBtn"><svg viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></svg><span><b>Scanner un papier</b><span class="mut">Ordonnance, facture, résultats : l’IA remplit les champs à ta place.</span></span></button>
   <input type="file" id="scanIn" accept="image/*,application/pdf" hidden>
   <div class="todo">
@@ -276,31 +278,78 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
 const DEF_SPECS=[
- {name:'Dentiste',m:12,lead:6,for:'tous'},{name:'Ophtalmologue',m:24,lead:6,for:'adulte'},{name:'Médecin généraliste',m:12,lead:1,for:'adulte'},
- {name:'Prise de sang',m:12,lead:1,for:'adulte'},{name:'Dermatologue',m:24,lead:4,for:'adulte'},{name:'Gynécologue',m:0,lead:0,for:'adulte'},
- {name:'Kinésithérapeute',m:0,lead:0,for:'tous'},{name:'Pédiatre',m:0,lead:0,for:'enfant'},{name:'Autre',m:0,lead:0,for:'tous'}];
-const DEF_PEOPLE=[{name:'Bébé',type:'enfant',birth:'',shared:true}];
-const ME=()=>(typeof me!=='undefined'&&me)?me.name:ME();
-const CATS=['Généraliste','Dentiste','Ophtalmo / lunettes','Pharmacie','Kiné','Pédiatre','Spécialiste','Laboratoire','Autre'];
-const KIND={rdv:'Rendez-vous',ordo:'Ordonnance',fact:'Facture',ana:'Résultats d\'analyse',carte:'Carte',trt:'Traitement',vac:'Vaccin',vue:'Lunettes / lentilles',fiche:'Fiche urgence'};
-const VACS=['DTP (diphtérie, tétanos, polio)','dTcaP (avec coqueluche)','Grippe','Covid-19','Hépatite B','ROR','HPV','Méningocoque','Zona','Autre'];
-/* Calendrier officiel 2026 (service-public.fr, calendrier vaccinal HAS) */
+ {name:'Médecin généraliste',m:12,lead:1,for:'adulte',sexe:'tous'},
+ {name:'Dentiste',m:12,lead:6,for:'adulte',sexe:'tous'},
+ {name:'Ophtalmologue',m:24,lead:6,for:'adulte',sexe:'tous'},
+ {name:'Gynécologue',m:12,lead:3,for:'adulte',sexe:'F'},
+ {name:'Frottis / test HPV',m:36,lead:2,for:'adulte',sexe:'F'},
+ {name:'Prise de sang',m:12,lead:1,for:'adulte',sexe:'tous'},
+ {name:'Dermatologue',m:0,lead:0,for:'adulte',sexe:'tous'},
+ {name:'Pédiatre',m:0,lead:0,for:'enfant',sexe:'tous'},
+ {name:'Kinésithérapeute',m:0,lead:0,for:'tous',sexe:'tous'},
+ {name:'Autre',m:0,lead:0,for:'tous',sexe:'tous'}];
+const DEF_PEOPLE=[];
+const ME=()=>(typeof me!=='undefined'&&me)?me.name:'Moi';
+const CATS=['Généraliste','Dentiste','Ophtalmo / lunettes','Gynécologue','Pharmacie','Kiné','Pédiatre','Spécialiste','Laboratoire','Autre'];
+const KIND={rdv:'Rendez-vous',ordo:'Ordonnance',fact:'Facture',ana:'Résultats d\'analyse',carte:'Carte',trt:'Traitement',vac:'Vaccin',vue:'Lunettes / lentilles',fiche:'Fiche urgence',visite:'Visite et compte rendu'};
+/* Vaccins (calendrier des vaccinations 2026) : clé, nom, noms commerciaux courants */
+const VACS=[['dtcap','dTcaP (diphtérie, tétanos, polio, coqueluche)',['Repevax','Boostrixtetra']],['dtp','DTP sans coqueluche',['Revaxis']],['ror','ROR (rougeole, oreillons, rubéole)',['M-M-RvaxPro','Priorix']],['grippe','Grippe',['Vaxigrip Tetra','Influvac Tetra','Efluelda']],['covid','Covid-19',['Comirnaty']],['hepb','Hépatite B',['Engerix B','HBVaxpro']],['acwy','Méningocoques ACWY',['Nimenrix','MenQuadfi','Menveo']],['menb','Méningocoque B',['Bexsero','Trumenba']],['hpv','HPV (papillomavirus)',['Gardasil 9']],['pneumo','Pneumocoque',['Prevenar 20','Capvaxive']],['zona','Zona',['Shingrix']],['vrs','VRS (bronchiolite)',['Abrysvo','Arexvy','mResvia']],['autre','Autre',[]]];
+const vacName=k=>(VACS.find(v=>v[0]===k)||[k,k])[1];
+const vacKey=i=>i.vk||(VACS.find(v=>v[1]===i.title)||[])[0]||(/dTcaP|coqueluche/i.test(i.title||'')?'dtcap':/DTP/i.test(i.title||'')?'dtp':/ROR/i.test(i.title||'')?'ror':'autre');
+const PRODS=[...new Set(VACS.flatMap(v=>v[2]))];
+/* Carnet de l'enfant : vaccins obligatoires 2026, examens de santé (service-public.fr), M'T dents */
+const HEXA=['Infanrix Hexa','Hexyon','Vaxelis'],PNEU=['Prevenar 20','Vaxneuvance'],ROTA=['Rotarix','RotaTeq'],MENB=['Bexsero'],ACWY=['Nimenrix','MenQuadfi'],RORP=['M-M-RvaxPro','Priorix'];
+const C_=(k,m,d,l,s,ty,prods,opt)=>({k,m,d,l,s,ty,prods:prods||[],opt:!!opt});
 const CARNET=[
- ['e8j',0,8,'Examen des 8 jours','1er certificat de santé','ex'],['e2s',0,14,'Examen de la 2e semaine','','ex'],
- ['e1m',1,0,'Examen du 1er mois','','ex'],
- ['v2m',2,0,'Vaccins 2 mois','DTCaP-Hib-Hépatite B + Pneumocoque','va'],['rota',2,0,'Rotavirus (recommandé)','Par la bouche, 2 ou 3 doses selon le vaccin','va'],['e2m',2,0,'Examen du 2e mois','','ex'],
- ['v3m',3,0,'Vaccin 3 mois','Méningocoque B','va'],['e3m',3,0,'Examen du 3e mois','','ex'],
- ['v4m',4,0,'Vaccins 4 mois','DTCaP-Hib-Hépatite B + Pneumocoque','va'],['e4m',4,0,'Examen du 4e mois','','ex'],
- ['v5m',5,0,'Vaccin 5 mois','Méningocoque B','va'],['e5m',5,0,'Examen du 5e mois','','ex'],
- ['v6m',6,0,'Vaccin 6 mois','Méningocoques ACWY','va'],
- ['e8m',8,0,'Examen des 8 mois','2e certificat de santé','ex'],
- ['v11m',11,0,'Vaccins 11 mois','DTCaP-Hib-Hépatite B + Pneumocoque (rappel)','va'],['e11m',11,0,'Examen des 11 mois','','ex'],
- ['v12m',12,0,'Vaccins 12 mois','ROR + Méningocoques ACWY + Méningocoque B','va'],['e12m',12,0,'Examen des 12 mois','','ex'],
- ['v16m',16,0,'Vaccin 16-18 mois','ROR (2e dose)','va'],['e16m',16,0,'Examen 16-18 mois','','ex'],
- ['e23m',23,0,'Examen 23-24 mois','3e certificat de santé','ex'],
- ['e3a',36,0,'Examen des 3 ans','','ex'],['e4a',48,0,'Examen des 4 ans','','ex'],['e5a',60,0,'Examen des 5 ans','','ex'],
- ['v6a',72,0,'Rappel 6 ans','DTCaP','va'],['e6a',72,0,'Examen des 6 ans','','ex'],
- ['v11a',132,0,'Rappel 11-13 ans','dTcaP','va']];
+ C_('vrs0',0,0,'Anticorps anti-bronchiolite (VRS)','Beyfortus, souvent fait à la maternité selon la saison','im',['Beyfortus'],1),
+ C_('e8j',0,8,'Examen des 8 jours','1er certificat de santé','ex'),
+ C_('e2s',0,14,'Examen de la 2e semaine','','ex'),
+ C_('e1m',1,0,'Examen du 1er mois','','ex'),
+ C_('hexa1',2,0,'Hexavalent, 1re dose','Diphtérie, tétanos, coqueluche, polio, Hib, hépatite B','va',HEXA),
+ C_('pneu1',2,0,'Pneumocoque, 1re dose','','va',PNEU),
+ C_('rota1',2,0,'Rotavirus, 1re dose','Recommandé, par la bouche','va',ROTA,1),
+ C_('e2m',2,0,'Examen du 2e mois','','ex'),
+ C_('menb1',3,0,'Méningocoque B, 1re dose','','va',MENB),
+ C_('rota2',3,0,'Rotavirus, 2e dose','Recommandé, par la bouche','va',ROTA,1),
+ C_('e3m',3,0,'Examen du 3e mois','','ex'),
+ C_('hexa2',4,0,'Hexavalent, 2e dose','Diphtérie, tétanos, coqueluche, polio, Hib, hépatite B','va',HEXA),
+ C_('pneu2',4,0,'Pneumocoque, 2e dose','','va',PNEU),
+ C_('rota3',4,0,'Rotavirus, 3e dose','Seulement avec RotaTeq','va',['RotaTeq'],1),
+ C_('e4m',4,0,'Examen du 4e mois','','ex'),
+ C_('menb2',5,0,'Méningocoque B, 2e dose','','va',MENB),
+ C_('e5m',5,0,'Examen du 5e mois','','ex'),
+ C_('acwy1',6,0,'Méningocoques ACWY, 1re dose','','va',['Nimenrix']),
+ C_('e8m',8,0,'Examen des 8 mois','2e certificat de santé','ex'),
+ C_('hexa3',11,0,'Hexavalent, rappel','Diphtérie, tétanos, coqueluche, polio, Hib, hépatite B','va',HEXA),
+ C_('pneu3',11,0,'Pneumocoque, rappel','','va',PNEU),
+ C_('e11m',11,0,'Examen des 11 mois','','ex'),
+ C_('ror1',12,0,'ROR, 1re dose','Rougeole, oreillons, rubéole','va',RORP),
+ C_('acwy2',12,0,'Méningocoques ACWY, rappel','','va',ACWY),
+ C_('menb3',12,0,'Méningocoque B, rappel','','va',MENB),
+ C_('e12m',12,0,'Examen des 12 mois','','ex'),
+ C_('ror2',16,0,'ROR, 2e dose','Entre 16 et 18 mois','va',RORP),
+ C_('e16m',16,0,'Examen 16-18 mois','','ex'),
+ C_('e23m',23,0,'Examen 23-24 mois','3e certificat de santé','ex'),
+ C_('e3a',36,0,'Examen des 3 ans','','ex'),C_('dent3',36,0,"Dentiste M'T dents (3 ans)",'Examen offert, invitation de l\'Assurance Maladie','dent'),
+ C_('e4a',48,0,'Examen des 4 ans','','ex'),C_('e5a',60,0,'Examen des 5 ans','','ex'),
+ C_('dtcap6',72,0,'Rappel DTCaP 6 ans','Diphtérie, tétanos, coqueluche, polio','va',['Tetravac','InfanrixTetra']),
+ C_('e6a',72,0,'Examen des 6 ans','','ex'),C_('dent6',72,0,"Dentiste M'T dents (6 ans)",'','dent'),
+ C_('e8a',96,0,'Examen 8-9 ans','','ex'),C_('dent9',108,0,"Dentiste M'T dents (9 ans)",'','dent'),
+ C_('dtcap11',132,0,'Rappel dTcaP 11-13 ans','','va',['Repevax','Boostrixtetra']),
+ C_('acwy11',132,0,'Méningocoques ACWY 11-14 ans','1 dose','va',ACWY),
+ C_('hpv1',132,0,'HPV, 1re dose (11-14 ans)','Papillomavirus','va',['Gardasil 9']),
+ C_('hpv2',138,0,'HPV, 2e dose','6 à 13 mois après la 1re','va',['Gardasil 9']),
+ C_('e11a',132,0,'Examen 11-13 ans','','ex'),C_('dent12',144,0,"Dentiste M'T dents (12 ans)",'','dent'),
+ C_('dent15',180,0,"Dentiste M'T dents (15 ans)",'','dent'),C_('e15a',180,0,'Examen 15-16 ans','','ex'),C_('dent18',216,0,"Dentiste M'T dents (18 ans)",'','dent')];
+/* Courbes de croissance OMS 0-24 mois : P3, P15, P50, P85, P97 par mois (tables simplifiées OMS) */
+const OMS={
+ H:{p:'2.5 2.9 3.3 3.9 4.3|3.4 3.9 4.5 5.1 5.7|4.4 4.9 5.6 6.3 7.0|5.1 5.6 6.4 7.2 7.9|5.6 6.2 7.0 7.9 8.6|6.1 6.7 7.5 8.4 9.2|6.4 7.1 7.9 8.9 9.7|6.7 7.4 8.3 9.3 10.2|7.0 7.7 8.6 9.6 10.5|7.2 7.9 8.9 10.0 10.9|7.5 8.2 9.2 10.3 11.2|7.7 8.4 9.4 10.5 11.5|7.8 8.6 9.6 10.8 11.8|8.0 8.8 9.9 11.1 12.1|8.2 9.0 10.1 11.3 12.4|8.4 9.2 10.3 11.6 12.7|8.5 9.4 10.5 11.8 12.9|8.7 9.6 10.7 12.0 13.2|8.9 9.7 10.9 12.3 13.5|9.0 9.9 11.1 12.5 13.7|9.2 10.1 11.3 12.7 14.0|9.3 10.3 11.5 13.0 14.3|9.5 10.5 11.8 13.2 14.5|9.7 10.6 12.0 13.4 14.8|9.8 10.8 12.2 13.7 15.1',
+  t:'46.3 47.9 49.9 51.8 53.4|51.1 52.7 54.7 56.7 58.4|54.7 56.4 58.4 60.5 62.2|57.6 59.3 61.4 63.5 65.3|60.0 61.7 63.9 66.0 67.8|61.9 63.7 65.9 68.1 69.9|63.6 65.4 67.6 69.8 71.6|65.1 66.9 69.2 71.4 73.2|66.5 68.3 70.6 72.9 74.7|67.7 69.6 72.0 74.3 76.2|69.0 70.9 73.3 75.6 77.6|70.2 72.1 74.5 77.0 78.9|71.3 73.3 75.7 78.2 80.2|72.4 74.4 76.9 79.4 81.5|73.4 75.5 78.0 80.6 82.7|74.4 76.5 79.1 81.8 83.9|75.4 77.5 80.2 82.9 85.1|76.3 78.5 81.2 84.0 86.2|77.2 79.5 82.3 85.1 87.3|78.1 80.4 83.2 86.1 88.4|78.9 81.3 84.2 87.1 89.5|79.7 82.2 85.1 88.1 90.5|80.5 83.0 86.0 89.1 91.6|81.3 83.8 86.9 90.0 92.6|82.1 84.6 87.8 91.0 93.6',
+  c:'32.1 33.1 34.5 35.8 36.9|35.1 36.1 37.3 38.5 39.5|36.9 37.9 39.1 40.3 41.3|38.3 39.3 40.5 41.7 42.7|39.4 40.4 41.6 42.9 43.9|40.3 41.3 42.6 43.8 44.8|41.0 42.1 43.3 44.6 45.6|41.7 42.7 44.0 45.3 46.3|42.2 43.2 44.5 45.8 46.9|42.6 43.7 45.0 46.3 47.4|43.0 44.1 45.4 46.7 47.8|43.4 44.4 45.8 47.1 48.2|43.6 44.7 46.1 47.4 48.5|43.9 45.0 46.3 47.7 48.8|44.1 45.2 46.6 47.9 49.0|44.3 45.5 46.8 48.2 49.3|44.5 45.6 47.0 48.4 49.5|44.7 45.8 47.2 48.6 49.7|44.9 46.0 47.4 48.7 49.9|45.0 46.2 47.5 48.9 50.0|45.2 46.3 47.7 49.1 50.2|45.3 46.4 47.8 49.2 50.4|45.4 46.6 48.0 49.4 50.5|45.6 46.7 48.1 49.5 50.7|45.7 46.8 48.3 49.7 50.8'},
+ F:{p:'2.4 2.8 3.2 3.7 4.2|3.2 3.6 4.2 4.8 5.4|4.0 4.5 5.1 5.9 6.5|4.6 5.1 5.8 6.7 7.4|5.1 5.6 6.4 7.3 8.1|5.5 6.1 6.9 7.8 8.7|5.8 6.4 7.3 8.3 9.2|6.1 6.7 7.6 8.7 9.6|6.3 7.0 7.9 9.0 10.0|6.6 7.3 8.2 9.3 10.4|6.8 7.5 8.5 9.6 10.7|7.0 7.7 8.7 9.9 11.0|7.1 7.9 8.9 10.2 11.3|7.3 8.1 9.2 10.4 11.6|7.5 8.3 9.4 10.7 11.9|7.7 8.5 9.6 10.9 12.2|7.8 8.7 9.8 11.2 12.5|8.0 8.8 10.0 11.4 12.7|8.2 9.0 10.2 11.6 13.0|8.3 9.2 10.4 11.9 13.3|8.5 9.4 10.6 12.1 13.5|8.7 9.6 10.9 12.4 13.8|8.8 9.8 11.1 12.6 14.1|9.0 9.9 11.3 12.8 14.3|9.2 10.1 11.5 13.1 14.6',
+  t:'45.6 47.2 49.1 51.1 52.7|50.0 51.7 53.7 55.7 57.4|53.2 55.0 57.1 59.2 60.9|55.8 57.6 59.8 62.0 63.8|58.0 59.8 62.1 64.3 66.2|59.9 61.7 64.0 66.3 68.2|61.5 63.4 65.7 68.1 70.0|62.9 64.9 67.3 69.7 71.6|64.3 66.3 68.7 71.2 73.2|65.6 67.6 70.1 72.6 74.7|66.8 68.9 71.5 74.0 76.1|68.0 70.2 72.8 75.4 77.5|69.2 71.3 74.0 76.7 78.9|70.3 72.5 75.2 77.9 80.2|71.3 73.6 76.4 79.2 81.4|72.4 74.7 77.5 80.3 82.7|73.3 75.7 78.6 81.5 83.9|74.3 76.7 79.7 82.6 85.0|75.2 77.7 80.7 83.7 86.2|76.2 78.7 81.7 84.8 87.3|77.0 79.6 82.7 85.8 88.4|77.9 80.5 83.7 86.8 89.4|78.7 81.4 84.6 87.8 90.5|79.6 82.2 85.5 88.8 91.5|80.3 83.1 86.4 89.8 92.5',
+  c:'31.7 32.7 33.9 35.1 36.1|34.3 35.3 36.5 37.8 38.8|36.0 37.0 38.3 39.5 40.5|37.2 38.2 39.5 40.8 41.9|38.2 39.3 40.6 41.9 43.0|39.0 40.1 41.5 42.8 43.9|39.7 40.8 42.2 43.5 44.6|40.4 41.5 42.8 44.2 45.3|40.9 42.0 43.4 44.7 45.9|41.3 42.4 43.8 45.2 46.3|41.7 42.8 44.2 45.6 46.8|42.0 43.2 44.6 46.0 47.1|42.3 43.5 44.9 46.3 47.5|42.6 43.8 45.2 46.6 47.7|42.9 44.0 45.4 46.8 48.0|43.1 44.2 45.7 47.1 48.2|43.3 44.4 45.9 47.3 48.5|43.5 44.6 46.1 47.5 48.7|43.6 44.8 46.2 47.7 48.8|43.8 45.0 46.4 47.8 49.0|44.0 45.1 46.6 48.0 49.2|44.1 45.3 46.7 48.2 49.4|44.3 45.4 46.9 48.3 49.5|44.4 45.6 47.0 48.5 49.7|44.6 45.7 47.2 48.6 49.8'}};
+for(const s in OMS)for(const m in OMS[s])OMS[s][m]=OMS[s][m].split('|').map(r=>r.split(' ').map(Number));
 
 let priv=[],shar=[],items=[],specs=DEF_SPECS.map(x=>({...x})),people=DEF_PEOPLE.map(x=>({...x}));
 let db=null,assets=null,sample=null,dl=true,base='me',loaded=false,shLoaded=false;
@@ -326,16 +375,19 @@ async function saveFile(name,blob){
  const f=new File([blob],name,{type:blob.type});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
-let cur='Tous',rdvFilter='À venir',docFilter='Tout',sub='Analyses',yr=String(new Date().getFullYear()),marker='';
+let carnetF='À faire',cur=LSg('sante_cur')||'',rdvFilter='À venir',docFilter='Tout',sub='',yr=String(new Date().getFullYear()),marker='';
 
 /* ---------- personnes ---------- */
 const persons=()=>{const n=people.map(p=>p.name);for(const i of items)if(i.who&&!n.includes(i.who))n.push(i.who);return n};
 const cDoc=n=>items.find(i=>i.kind==='carnet'&&i.who===n);
 const pOf=n=>{const p=people.find(p=>p.name===n);if(p)return p;const c=cDoc(n);return c?{name:n,type:'enfant',birth:c.birth||'',shared:c._loc==='shared'}:{name:n,type:'adulte'}};
 const isSh=w=>!!pOf(w).shared;
-const vis=i=>cur==='Tous'||(i.who||ME())===cur;
+const vis=i=>(i.who||ME())===cur;
+const VW=(k,w)=>items.filter(i=>i.kind===k&&(i.who||ME())===w);
+const ageMonths=(b,d)=>{const x=pd(b),y=pd(d||today());return x&&y?(y-x)/(864e5*30.4375):0};
+function ageTxt(b){if(!b)return '';const m=ageMonths(b);if(m<1)return Math.max(0,Math.floor(m*30.4))+' jours';if(m<24)return Math.floor(m)+' mois';return Math.floor(m/12)+' ans'}
 const V=k=>items.filter(i=>i.kind===k&&vis(i));
-const whoTag=i=>cur==='Tous'&&persons().length>1?(i.who||ME()):'';
+const whoTag=i=>'';
 
 /* ---------- navigation ---------- */
 let view='home';
@@ -350,8 +402,10 @@ document.addEventListener('click',e=>{
  const df=t.closest('[data-df]');if(df){docFilter=df.dataset.df;render();return}
  const y=t.closest('[data-yr]');if(y){yr=y.dataset.yr;render();return}
  const sb=t.closest('[data-sub]');if(sb){sub=sb.dataset.sub;render();return}
+ const cf=t.closest('[data-cf]');if(cf){carnetF=cf.dataset.cf;render();return}
  const mk=t.closest('[data-mk]');if(mk){marker=mk.dataset.mk;render();return}
- const pp=t.closest('[data-p]');if(pp){cur=pp.dataset.p;render();return}
+ const pp=t.closest('[data-p]');if(pp){cur=pp.dataset.p;sub='';LSs('sante_cur',cur);window.scrollTo(0,0);render();return}
+ const cki=t.closest('[data-cki]');if(cki){openCarnet(cki.dataset.w,cki.dataset.cki);return}
  const ic=t.closest('[data-ics]');if(ic){icsRel(ic.dataset.ics,ic.dataset.w);return}
  const ck=t.closest('[data-ck]');if(ck){toggleCarnet(ck.dataset.w,ck.dataset.ck);return}
  const fi=t.closest('[data-fiche]');if(fi){openFiche(fi.dataset.fiche);return}
@@ -365,37 +419,51 @@ $('#q').addEventListener('input',()=>{const q=$('#q').value.trim();if(q){if(view
 let prevView='home';
 
 /* ---------- relances et alertes ---------- */
-function relances(){
- const t=today(),out=[];
- for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;const ty=pOf(w).type;
-  for(const s of specs){if(!(s.m>0))continue;const fr=s.for||'adulte';if(fr!=='tous'&&fr!==ty)continue;
-   const r=items.filter(i=>i.kind==='rdv'&&i.spec===s.name&&i.date&&(i.who||ME())===w).sort((a,b)=>a.date<b.date?1:-1);
-   if(!r.length){out.push({w,s,state:'none'});continue}
-   const last=r[0],due=addM(last.date,s.m),rem=addM(due,-s.lead);
-   out.push({w,s,last,due,rem,state:last.date>=t?'booked':rem<=t?'hot':'wait'});
-  }}
+function relances(w0){
+ const t=today(),out=[],w=w0||cur,P=pOf(w),ty=P.type,sx=P.sex||'';
+ for(const s of specs){if(!(s.m>0))continue;const fr=s.for||'adulte';if(fr!=='tous'&&fr!==ty)continue;const se=s.sexe||'tous';if(se!=='tous'&&se!==sx)continue;
+  const r=items.filter(i=>i.kind==='rdv'&&i.spec===s.name&&i.date&&(i.who||ME())===w).sort((a,b)=>a.date<b.date?1:-1);
+  if(!r.length){out.push({w,s,state:'none'});continue}
+  const last=r[0],due=addM(last.date,s.m),rem=addM(due,-s.lead);
+  out.push({w,s,last,due,rem,state:last.date>=t?'booked':rem<=t?'hot':'wait'});
+ }
  return out;
 }
+const dDate=v=>!v?'':typeof v==='string'?v:(v.d||'');
 function carnetFor(w){const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(p.type!=='enfant'||!p.birth)return[];const done=(items.find(i=>i.kind==='carnet'&&i.who===w)||{}).done||{};
- return CARNET.map(([k,m,d,l,s,ty])=>{let due=addM(p.birth,m);if(d)due=addD(p.birth,d);return{k,l,s,ty,due,done:done[k]||''}})}
-/* Rappels DTP adultes : 25, 45 et 65 ans, puis tous les 10 ans (calendrier vaccinal 2026) */
-function dtpFor(){const t=today(),out=[];
- for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;const p=pOf(w);if(p.type!=='adulte'||!p.birth)continue;
-  const ages=[25,45,65];for(let a=75;a<=105;a+=10)ages.push(a);
-  const vs=items.filter(i=>i.kind==='vac'&&(i.who||ME())===w&&/DTP|dTcaP/i.test(i.title||'')).map(i=>i.date).sort();const lastV=vs[vs.length-1]||'';
-  const passe=ages.filter(a=>addM(p.birth,a*12)<=t).pop(),suiv=ages.find(a=>addM(p.birth,a*12)>t);
-  if(passe&&!(lastV&&lastV>=addM(p.birth,(passe-1)*12)))out.push({w,age:passe,due:addM(p.birth,passe*12),late:true});
-  else if(suiv)out.push({w,age:suiv,due:addM(p.birth,suiv*12),late:false});}
+ return CARNET.map(c=>{let due=addM(p.birth,c.m);if(c.d)due=addD(p.birth,c.d);const raw=done[c.k];return{...c,due,done:dDate(raw),info:typeof raw==='object'&&raw?raw:{}}})}
+/* Vaccins adultes selon l'âge, le sexe et l'année de naissance (calendrier des vaccinations 2026) */
+function vacAdulte(w){const p=pOf(w);if(p.type!=='adulte'||!p.birth)return[];const t=today(),age=Math.floor(ageMonths(p.birth,t)/12),out=[];
+ const V_=k=>VW('vac',w).filter(i=>vacKey(i)===k).map(i=>i.date).filter(Boolean).sort(),last=a=>a[a.length-1]||'';
+ const dt=[...V_('dtcap'),...V_('dtp')].sort(),coq=V_('dtcap');
+ const ages=[25,45,65];for(let a=75;a<=115;a+=10)ages.push(a);
+ const passe=ages.filter(a=>addM(p.birth,a*12)<=t).pop(),suiv=ages.find(a=>addM(p.birth,a*12)>t);
+ if(passe){const ok=dt.some(d=>d>=addM(p.birth,(passe-1)*12));
+  out.push({k:'dtp'+passe,vk:'dtcap',l:`Rappel des ${passe} ans (dTcaP)`,s:passe===25?(ok?'Fait':'Diphtérie, tétanos, polio et coqueluche. Rattrapage coqueluche possible jusqu\'à 39 ans.'):'Diphtérie, tétanos, polio',due:addM(p.birth,passe*12),st:ok?'ok':'late',last:last(dt)})}
+ if(suiv)out.push({k:'dtp'+suiv,vk:'dtcap',l:`Rappel des ${suiv} ans`,s:'Diphtérie, tétanos, polio'+(suiv===45?', coqueluche':''),due:addM(p.birth,suiv*12),st:'later'});
+ const bebes=persons().filter(n=>{const q=pOf(n);return q.type==='enfant'&&q.birth&&ageMonths(q.birth,t)<6});
+ if(bebes.length){const ok=coq.some(d=>d>=addM(t,-60));out.push({k:'cocon',vk:'dtcap',l:'Coqueluche : protéger '+bebes.join(', '),s:ok?'Fait il y a moins de 5 ans':'Rappel conseillé à l\'entourage d\'un nourrisson si le dernier vaccin coqueluche date de plus de 5 ans',due:t,st:ok?'ok':'late',last:last(coq)})}
+ if(+String(p.birth).slice(0,4)>=1980){const n=V_('ror').length;out.push({k:'ror',vk:'ror',l:'ROR : 2 doses au total',s:n>=2?'2 doses notées':`${n} dose${n>1?'s':''} notée${n>1?'s':''}. Vérifie ton carnet de vaccination d'enfance`+(p.sex==='F'?' (important avant une grossesse)':''),st:n>=2?'ok':'check'})}
+ if(age>=15&&age<=24){const ok=V_('acwy').length>0;out.push({k:'acwy',vk:'acwy',l:'Méningocoques ACWY (rattrapage)',s:'1 dose, jusqu\'à 24 ans',st:ok?'ok':'check'})}
+ if(age<=26){const n=V_('hpv').length;out.push({k:'hpv',vk:'hpv',l:'HPV (rattrapage)',s:'Possible jusqu\'à 26 ans',st:n>=2?'ok':'check'})}
+ const y=new Date().getFullYear(),saison=(new Date().getMonth()>=8?y:y-1)+'-09-01';
+ if(age>=65){
+  out.push({k:'grippe',vk:'grippe',l:'Grippe (chaque automne)',s:'1 dose par an',st:V_('grippe').some(d=>d>=saison)?'ok':'due'});
+  out.push({k:'covid',vk:'covid',l:'Covid-19 (chaque automne)',s:'1 dose par an',st:V_('covid').some(d=>d>=saison)?'ok':'due'});
+  out.push({k:'pneumo',vk:'pneumo',l:'Pneumocoque',s:'1 dose de VPC20 ou VPC21',st:V_('pneumo').length?'ok':'due'});
+  out.push({k:'zona',vk:'zona',l:'Zona (Shingrix)',s:'2 doses espacées de 2 mois',st:V_('zona').length>=2?'ok':'due'});
+  if(age>=75)out.push({k:'vrs',vk:'vrs',l:'VRS',s:'1 dose',st:V_('vrs').length?'ok':'due'});
+ }else out.push({k:'grippe',vk:'grippe',l:'Grippe',s:'Chaque automne si recommandé : grossesse, maladie chronique, entourage d\'un nourrisson fragile',st:V_('grippe').some(d=>d>=saison)?'ok':'info'});
  return out}
-function alerts(){
- const t=today(),A=[];
- for(const r of relances())if(r.state==='hot')A.push({k:'Rendez-vous',w:r.w,t:'Prendre RDV : '+r.s.name,d:`Contrôle à prévoir vers le ${nice(r.due)}. Dernier passage : ${nice(r.last.date)}.`,btn:`<button class="sm" data-add="rdv" data-pre='${esc(JSON.stringify({spec:r.s.name,who:r.w}))}'>+ RDV</button>`});
- for(const i of V('trt'))if(i.end&&i.end>=addD(t,-3)&&i.end<=addD(t,7))A.push({k:'Traitement',w:i.who,t:'Renouveler : '+i.title,d:`Le traitement se termine le ${nice(i.end)}. Pense à l'ordonnance si tu dois le continuer.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
- for(const i of V('ordo'))if(i.until&&i.until>=t&&i.until<=addD(t,15))A.push({k:'Ordonnance',w:i.who,t:'Ordonnance bientôt expirée : '+(i.title||i.cat),d:`Valable jusqu'au ${nice(i.until)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
- for(const i of V('fact'))if((i.rb||'attente')==='attente'&&num(i.amount)>0&&i.date&&i.date<=addD(t,-30))A.push({k:'Remboursement',w:i.who,t:'Pas encore remboursé : '+(i.title||i.cat||'facture'),d:`${eur(i.amount)} payés le ${nice(i.date)}. Vérifie sur ameli et ta mutuelle.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
- for(const i of V('vac'))if(i.next&&i.next<=addD(t,60))A.push({k:'Vaccin',w:i.who,t:'Rappel : '+i.title,d:`Prévu le ${nice(i.next)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
- for(const d of dtpFor())if(d.late||d.due<=addD(t,60))A.push({k:'Vaccin',w:d.w,t:'Rappel DTP des '+d.age+' ans',d:d.late?`Prévu vers le ${nice(d.due)}. Aucun vaccin DTP noté depuis : à faire, ou à noter s'il est fait.`:`À prévoir vers le ${nice(d.due)}.`,btn:`<button class="sm" data-add="vac" data-pre='${esc(JSON.stringify({title:VACS[0],who:d.w}))}'>Noter</button>`});
- for(const w of persons()){if(cur!=='Tous'&&w!==cur)continue;for(const c of carnetFor(w))if(!c.done&&c.due<=addD(t,14))A.push({k:'Carnet '+w,w,t:c.l,d:(c.s?c.s+'. ':'')+(c.due<t?'Prévu le '+nice(c.due)+', à faire ou à cocher.':'Prévu le '+nice(c.due)+'.'),btn:`<button class="sm" data-ck="${esc(c.k)}" data-w="${esc(w)}">Fait</button>`})}
+function alerts(w0){
+ const t=today(),A=[],w=w0||cur,B=(o)=>`<button class="sm" data-add="${o.k}" data-pre='${esc(JSON.stringify(o.p))}'>${o.l}</button>`;
+ for(const r of relances(w))if(r.state==='hot')A.push({k:'Rendez-vous',t:'Prendre RDV : '+r.s.name,d:`Contrôle à prévoir vers le ${nice(r.due)}. Dernier passage : ${nice(r.last.date)}.`,btn:B({k:'rdv',p:{spec:r.s.name,who:w},l:'+ RDV'})});
+ for(const i of VW('trt',w))if(i.end&&i.end>=addD(t,-3)&&i.end<=addD(t,7))A.push({k:'Traitement',t:'Renouveler : '+i.title,d:`Le traitement se termine le ${nice(i.end)}. Pense à l'ordonnance si tu dois le continuer.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const i of VW('ordo',w))if(i.until&&i.until>=t&&i.until<=addD(t,15))A.push({k:'Ordonnance',t:'Ordonnance bientôt expirée : '+(i.title||i.cat),d:`Valable jusqu'au ${nice(i.until)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const i of VW('fact',w))if((i.rb||'attente')==='attente'&&num(i.amount)>0&&i.date&&i.date<=addD(t,-30))A.push({k:'Remboursement',t:'Pas encore remboursé : '+(i.title||i.cat||'facture'),d:`${eur(i.amount)} payés le ${nice(i.date)}. Vérifie sur ameli et ta mutuelle.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const i of VW('vac',w))if(i.next&&i.next<=addD(t,60))A.push({k:'Vaccin',t:'Rappel : '+(i.title||vacName(i.vk)),d:`Prévu le ${nice(i.next)}.`,btn:`<button class="sm" data-open="${esc(i.id)}">Voir</button>`});
+ for(const v of vacAdulte(w))if(v.st==='late'||v.st==='due'||(v.st==='later'&&v.due<=addD(t,60)))A.push({k:'Vaccin',t:v.l,d:v.s+(v.due&&v.k!=='cocon'?' Prévu vers le '+nice(v.due)+'.':''),btn:B({k:'vac',p:{vk:v.vk,who:w},l:'Noter'})});
+ for(const c of carnetFor(w))if(!c.done&&!c.opt&&c.due<=addD(t,14)&&c.due>=addM(t,-36))A.push({k:c.ty==='ex'?'Examen':c.ty==='dent'?'Dentiste':'Vaccin',t:c.l,d:(c.s?c.s+'. ':'')+(c.due<t?'Prévu le '+nice(c.due)+' : à faire, ou à cocher s\'il est fait.':'Prévu le '+nice(c.due)+'.'),btn:`<button class="sm" data-cki="${esc(c.k)}" data-w="${esc(w)}">Noter</button>`});
  return A;
 }
 
@@ -412,6 +480,8 @@ const rowHTML=i=>{
  if(i.kind==='vac'){t=i.title;s=[i.next?'Rappel '+nice(i.next):'',w];p=''}
  if(i.kind==='vue'){t='Correction';s=[`OD ${i.odS||'–'} · OG ${i.ogS||'–'}`,w];p=i.lens?'<span class="pill">Lentilles</span>':''}
  if(i.kind==='carte'){t=i.title;s=[i.num,w]}
+ if(i.kind==='visite'){t=i.motif||'Visite';s=[i.poids?String(i.poids).replace('.',',')+' kg':'',i.taille?String(i.taille).replace('.',',')+' cm':'',i.doc];p=(i.vx||[]).length?`<span class="pill ok">${i.vx.length} vaccin${i.vx.length>1?'s':''}</span>`:''}
+ if(i.kind==='vac'&&!i.title)t=vacName(i.vk);
  return `<button class="item" data-open="${esc(i.id)}">${dbox(i.date)}<div><h3>${esc(t)}</h3><div class="tag">${esc(s.filter(Boolean).join(' · '))}</div></div>${p}</button>`;
 };
 const empty=t=>`<div class="empty">${esc(t)}</div>`;
@@ -419,17 +489,20 @@ const chips=(arr,on,attr)=>arr.map(f=>`<button class="chip ${f===on?'on':''}" da
 
 function render(){
  const t=today();
- $('#ppl').innerHTML=['Tous',...persons()].map(n=>`<button class="${n===cur?'on':''}" data-p="${esc(n)}">${esc(n)}</button>`).join('');
+ if(!persons().includes(cur))cur=persons().includes(ME())?ME():(persons()[0]||ME());
+ $('#ppl').innerHTML=persons().map(n=>{const a=db?alerts(n).length:0;return `<button class="${n===cur?'on':''}" data-p="${esc(n)}">${esc(n)}${a?` <span class="bdg">${a}</span>`:''}</button>`}).join('');
+ {const P=pOf(cur);const vs=VW('visite',cur).filter(v=>v.poids||v.taille).sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  $('#pinfo').innerHTML=`<h2>${esc(cur)}</h2><p class="mut">${esc([P.birth?ageTxt(P.birth)+(P.birth?' · né'+(P.sex==='F'?'e':'')+' le '+nice(P.birth):''):'Date de naissance à indiquer dans les réglages',vs?[vs.poids?vs.poids+' kg':'',vs.taille?vs.taille+' cm':''].filter(Boolean).join(' · ')+' le '+nice(vs.date):''].filter(Boolean).join(' · '))}</p>`}
  /* accueil */
  const A=alerts();
  $('#nTodo').textContent=A.length;$('#todoT').textContent=A.length>1?'choses à faire':'chose à faire';
- $('#alerts').innerHTML=A.map(a=>`<div class="rel"><div><div class="k">${esc(a.k)}${cur==='Tous'&&a.w?' · '+esc(a.w):''}</div><h3>${esc(a.t)}</h3><div class="mut">${esc(a.d)}</div></div>${a.btn}</div>`).join('')||'<p class="mut">Rien d\'urgent. Tout est à jour.</p>';
+ $('#alerts').innerHTML=A.map(a=>`<div class="rel"><div><div class="k">${esc(a.k)}</div><h3>${esc(a.t)}</h3><div class="mut">${esc(a.d)}</div></div>${a.btn}</div>`).join('')||'<p class="mut">Rien d\'urgent. Tout est à jour.</p>';
  const R=relances().filter(r=>r.state!=='hot');
  $('#suivis').innerHTML=R.map(r=>{let txt,b='';
   if(r.state==='booked')txt=`RDV prévu le ${nice(r.last.date)}, puis relance le ${nice(addM(addM(r.last.date,r.s.m),-r.s.lead))}.`;
   else if(r.state==='wait'){txt=`Relance le ${nice(r.rem)} pour un contrôle vers ${nice(r.due)}.`;b=`<button class="sm" data-ics="${esc(r.s.name)}" data-w="${esc(r.w)}">+ Calendrier</button>`}
   else{txt=`Aucun RDV noté. Ajoute le dernier pour lancer le suivi (tous les ${r.s.m} mois).`;b=`<button class="sm" data-add="rdv" data-pre='${esc(JSON.stringify({spec:r.s.name,who:r.w}))}'>+ RDV</button>`}
-  return `<div class="rel"><div><h3>${esc(r.s.name)}${cur==='Tous'?' <span class="mut">· '+esc(r.w)+'</span>':''}</h3><div class="mut">${esc(txt)}</div></div>${b}</div>`}).join('')||'<p class="mut">Aucun suivi actif.</p>';
+  return `<div class="rel"><div><h3>${esc(r.s.name)}</h3><div class="mut">${esc(txt)}</div></div>${b}</div>`}).join('')||'<p class="mut">Aucun suivi actif.</p>';
  const nx=V('rdv').filter(r=>r.date>=t).sort((a,b)=>a.date.localeCompare(b.date));
  $('#nextRdv').innerHTML=nx.slice(0,4).map(rowHTML).join('')||empty('Aucun rendez-vous à venir.');
  const facts=V('fact');
@@ -452,16 +525,17 @@ function render(){
  const tot=fy.reduce((s,f)=>s+num(f.amount),0),ts=fy.reduce((s,f)=>s+num(f.secu),0),tm=fy.reduce((s,f)=>s+num(f.mut),0);
  $('#rbSum').innerHTML=fy.length?`<div class="kpis" style="margin-top:0"><div class="kpi"><b style="font-size:20px">${esc(eur(tot))}</b><span class="mut">payé</span></div><div class="kpi"><b style="font-size:20px">${esc(eur(ts+tm))}</b><span class="mut">remboursé</span></div><div class="kpi"><b style="font-size:20px;color:var(--acc)">${esc(eur(tot-ts-tm))}</b><span class="mut">reste à charge</span></div></div><div class="bars">${Object.entries(byC).sort((a,b)=>b[1].a-a[1].a).map(([c,v])=>`<div class="brow"><span>${esc(c)}</span><div class="btrack" style="width:${(v.a/mx*100).toFixed(1)}%"><i style="width:${(v.s/v.a*100||0).toFixed(1)}%;background:#1f8a5c"></i><i style="width:${(v.m/v.a*100||0).toFixed(1)}%;background:#2c66b8"></i><i style="flex:1;background:var(--acc)"></i></div><span class="mut">${esc(eur(v.a))}</span></div>`).join('')}</div><p class="mut">Vert : Sécu · Bleu : mutuelle · Rouge : reste à charge</p>`:'<p class="mut">Aucune facture sur cette année.</p>';
  /* suivi */
- const subs=['Analyses','Courbes','Traitements','Vaccins','Lunettes',...(persons().some(w=>pOf(w).type==='enfant'&&(cur==='Tous'||cur===w))?['Carnet enfant']:[])];
- if(!subs.includes(sub))sub='Analyses';
+ const subs=pOf(cur).type==='enfant'?['Carnet','Croissance','Visites','Traitements','Analyses']:['Vaccins','Traitements','Analyses','Courbes','Lunettes'];
+ if(!subs.includes(sub))sub=subs[0];
  $('#subF').innerHTML=chips(subs,sub,'sub');
  $('#subV').innerHTML=renderSub();
  if(sub==='Courbes')drawChart();
+ if(sub==='Croissance')drawGrowth();
  /* cartes */
  $('#cartL').innerHTML=V('carte').map(c=>{const f=(c.files||[]).find(x=>/^image/.test(x.type));
   return `<button class="card ${esc(c.ctype)}" data-open="${esc(c.id)}">${f?`<img src="${esc(furl(f.id))}" alt="">`:''}<div><div style="opacity:.8;font-size:14px">${esc(c.ctype==='vitale'?'Assurance Maladie':c.ctype==='mutuelle'?'Mutuelle':'Carte')}</div><h3>${esc(c.title)}</h3></div><div><div class="n">${esc(c.num||'')}</div><div style="font-size:14px">${esc(c.who||'')}</div></div></button>`}).join('')||empty('Ajoute ta carte Vitale et ta carte de mutuelle (photo recto/verso).');
  /* fiches */
- $('#ficheL').innerHTML=persons().filter(w=>cur==='Tous'||w===cur).map(w=>{const f=items.find(i=>i.kind==='fiche'&&i.who===w)||{};const tr=items.filter(i=>i.kind==='trt'&&i.who===w&&(!i.end||i.end>=t)).map(i=>i.title+(i.poso?' ('+i.poso+')':'')).join(', ');
+ $('#ficheL').innerHTML=[cur].map(w=>{const f=items.find(i=>i.kind==='fiche'&&i.who===w)||{};const tr=items.filter(i=>i.kind==='trt'&&i.who===w&&(!i.end||i.end>=t)).map(i=>i.title+(i.poso?' ('+i.poso+')':'')).join(', ');
   const L=[['Groupe sanguin',f.blood],['Allergies',f.allergies],['Traitements en cours',tr],['Antécédents',f.hist],['Médecin traitant',[f.doc,f.docTel].filter(Boolean).join(' · ')],['À prévenir',f.contacts],['Notes',f.notes]].filter(x=>x[1]);
   return `<div class="fiche"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>${esc(w)}</h3><button class="sm" data-fiche="${esc(w)}">Modifier</button></div>${L.length?`<dl class="det">${L.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:'<p class="mut">Fiche vide. Ajoute groupe sanguin, allergies, médecin traitant et contacts.</p>'}</div>`}).join('');
  /* recherche */
@@ -483,16 +557,48 @@ function renderSub(){
   return `<h2 style="font-size:26px;margin-bottom:10px">Courbes</h2><div class="chips">${keys.map(k=>`<button class="chip ${k===marker?'on':''}" data-mk="${esc(k)}">${esc(M[k].n)}</button>`).join('')}</div><h3 style="font-size:20px">${esc(m.n)} <span class="mut">${esc(m.u||'')}</span></h3><svg id="chart" height="230" role="img" aria-label="${esc(m.n)}"></svg><table class="vals">${m.pts.slice().reverse().map(p=>`<tr><td>${esc(nice(p.d))}${cur==='Tous'&&p.who?' · '+esc(p.who):''}</td><td class="${outR(p)?'out':''}">${esc(p.v)} ${esc(m.u||'')}</td><td class="mut">${p.lo!=null||p.hi!=null?esc((p.lo??'…')+' – '+(p.hi??'…')):''}</td></tr>`).join('')}</table>`}
  if(sub==='Traitements'){const L=V('trt').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const on=L.filter(i=>!i.end||i.end>=t),off=L.filter(i=>i.end&&i.end<t);
   return `<div class="bar"><h2>Traitements</h2><button class="pri" data-add="trt">+ Traitement</button></div><div class="list">${on.map(rowHTML).join('')||empty('Aucun traitement en cours.')}</div>${off.length?`<h3 class="sec">Terminés</h3><div class="list">${off.map(rowHTML).join('')}</div>`:''}`}
- if(sub==='Vaccins')return `<div class="bar"><h2>Vaccins</h2><button class="pri" data-add="vac">+ Vaccin</button></div><p class="mut" style="margin-top:-6px">Adultes : rappel DTP à 25, 45 et 65 ans, puis tous les 10 ans. Grippe et Covid-19 chaque année selon l'âge et la situation. Les vaccins des enfants sont dans « Carnet enfant ».</p>${dtpFor().map(d=>`<div class="rel"><div><h3>${esc(d.w)} : DTP des ${d.age} ans</h3><div class="mut">${d.late?'Prévu vers le '+esc(nice(d.due))+', pas encore noté.':'À prévoir vers le '+esc(nice(d.due))+'.'}</div></div>${d.late?'<span class="pill hot">À vérifier</span>':''}</div>`).join('')}<div class="list">${V('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Note tes derniers vaccins (regarde ton carnet de vaccination ou Mon espace santé).')}</div>`;
+ if(sub==='Vaccins'){const L=vacAdulte(cur),lab={ok:['À jour','ok'],late:['À faire','hot'],due:['À faire','hot'],check:['À vérifier',''],info:['Si recommandé',''],later:['Plus tard','']};
+  return `<div class="bar"><h2>Vaccins</h2><button class="pri" data-add="vac">+ Vaccin fait</button></div>${pOf(cur).birth?'':'<p class="mut">Indique la date de naissance dans les réglages pour calculer les rappels.</p>'}<div class="todo">${L.map(v=>`<div class="rel"><div><h3>${esc(v.l)}</h3><div class="mut">${esc([v.s,v.st==='later'&&v.due?'Vers le '+nice(v.due):'',v.last?'Dernier noté : '+nice(v.last):''].filter(Boolean).join(' · '))}</div></div><div style="display:grid;gap:6px;justify-items:end"><span class="pill ${lab[v.st][1]}">${lab[v.st][0]}</span>${v.st!=='ok'&&v.st!=='later'?`<button class="sm" data-add="vac" data-pre='${esc(JSON.stringify({vk:v.vk,who:cur}))}'>Noter</button>`:''}</div></div>`).join('')}</div><h3 class="sec">Vaccins notés</h3><div class="list">${V('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(rowHTML).join('')||empty('Note les vaccins déjà faits : ils sont dans ton carnet de vaccination ou sur Mon espace santé.')}</div>`}
  if(sub==='Lunettes'){const L=V('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''));const W=[...new Set(L.map(i=>i.who||ME()))];
   return `<div class="bar"><h2>Lunettes et lentilles</h2><button class="pri" data-add="vue">+ Correction</button></div>${W.map(w=>{const v=L.find(i=>(i.who||ME())===w);return `<div class="todo"><h3 style="font-size:19px;margin-bottom:8px">${esc(w)} <span class="mut">· ${esc(nice(v.date))}</span></h3>${vueGrid(v)}${v.until?`<p class="mut">Ordonnance valable jusqu'au ${esc(nice(v.until))}</p>`:''}</div>`}).join('')}<div class="list">${L.map(rowHTML).join('')||empty('Note ta correction actuelle (elle est sur ton ordonnance de lunettes).')}</div>`}
- if(sub==='Carnet enfant'){return persons().filter(w=>pOf(w).type==='enfant'&&(cur==='Tous'||cur===w)).map(w=>{const p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(!p.birth)return `<div class="todo"><h3 style="font-size:20px">${esc(w)}</h3><p>Indique sa date de naissance dans « Famille et réglages » pour calculer son carnet.</p><button data-go="set">Ouvrir les réglages</button></div>`;
-  const C=carnetFor(w);return `<div class="bar"><h2>Carnet de ${esc(w)}</h2><button class="sm" data-ckall="${esc(w)}">Tout cocher jusqu'à aujourd'hui</button></div><p class="mut" style="margin-top:-6px">Vaccins obligatoires et examens de santé selon le calendrier officiel 2026. Touche le rond pour cocher.</p>${C.map(c=>`<div class="cal"><button class="dot ${c.done?'done':c.due<t?'late':''}" data-ck="${esc(c.k)}" data-w="${esc(w)}" aria-label="Cocher ${esc(c.l)}" style="min-height:28px;padding:0">${c.done?'✓':''}</button><div><b>${esc(c.l)}</b> <span class="pill">${c.ty==='va'?'Vaccin':'Examen'}</span><div class="mut">${esc([c.s,c.done?'Fait le '+nice(c.done):'Prévu le '+nice(c.due)].filter(Boolean).join(' · '))}</div></div></div>`).join('')}`}).join('')}
+ if(sub==='Carnet'){const w=cur,p={...pOf(w)};if(!p.birth)p.birth=(cDoc(w)||{}).birth||'';if(!p.birth)return `<div class="todo"><h3 style="font-size:20px">${esc(w)}</h3><p>Indique sa date de naissance dans « Famille et réglages » pour calculer son carnet.</p><button data-go="set">Ouvrir les réglages</button></div>`;
+  const C=carnetFor(w),f=carnetF||'Tout',CF=C.filter(c=>f==='Tout'||(f==='Vaccins'&&(c.ty==='va'||c.ty==='im'))||(f==='Examens'&&c.ty==='ex')||(f==='Dentiste'&&c.ty==='dent')||(f==='À faire'&&!c.done&&c.due<=addM(t,3)));
+  const nv=C.filter(c=>(c.ty==='va'||c.ty==='im')&&c.done).length,tv=C.filter(c=>c.ty==='va'&&!c.opt&&c.due<=t).length,dv=C.filter(c=>c.ty==='va'&&!c.opt&&c.due<=t&&c.done).length;
+  return `<div class="bar"><h2>Carnet de ${esc(w)}</h2><button class="sm" data-ckall="${esc(w)}">Tout cocher jusqu'à aujourd'hui</button></div><p class="mut" style="margin-top:-6px">Vaccins obligatoires 2026, examens de santé et dentiste. Touche une ligne pour noter la date, le nom du vaccin et le lot. ${dv}/${tv} vaccins à jour à ce jour.</p><div class="chips">${chips(['À faire','Tout','Vaccins','Examens','Dentiste'],f,'cf')}</div>${CF.map(c=>`<div class="cal"><button class="dot ${c.done?'done':c.due<t&&!c.opt?'late':''}" data-ck="${esc(c.k)}" data-w="${esc(w)}" aria-label="Cocher ${esc(c.l)}" style="min-height:28px;padding:0">${c.done?'✓':''}</button><button data-cki="${esc(c.k)}" data-w="${esc(w)}" style="all:unset;cursor:pointer;display:block"><b>${esc(c.l)}</b> <span class="pill">${c.ty==='ex'?'Examen':c.ty==='dent'?'Dentiste':c.ty==='im'?'Anticorps':'Vaccin'}${c.opt?' · conseillé':''}</span><div class="mut">${esc([c.s,c.done?'Fait le '+nice(c.done)+(c.info.prod?' · '+c.info.prod:'')+(c.info.lot?' · lot '+c.info.lot:''):'Prévu le '+nice(c.due)].filter(Boolean).join(' · '))}</div></button></div>`).join('')||empty('Rien dans ce filtre.')}`}
+ if(sub==='Croissance'){const P=pOf(cur),vs=VW('visite',cur).filter(v=>v.poids||v.taille||v.pc).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  if(!P.birth)return empty('Indique la date de naissance dans les réglages.');
+  const lastOf=k=>{const v=vs.filter(x=>num(x[k])>0).pop();return v?{v:num(v[k]),d:v.date}:null};
+  const card=(k,lab,u)=>{const l=lastOf(k);return `<div class="todo"><div class="bar" style="margin:0 0 6px"><h3 style="font-size:20px">${lab}</h3><span class="mut">${l?esc(String(l.v).replace('.',',')+' '+u+' le '+nice(l.d)):'Pas encore de mesure'}</span></div>${l?`<p class="mut" style="margin:0 0 6px">${esc(pctTxt(k,ageMonths(P.birth,l.d),l.v))}</p>`:''}<svg id="g_${k}" height="220" style="width:100%;display:block"></svg></div>`};
+  return `<div class="bar"><h2>Croissance</h2><button class="pri" data-add="visite">+ Mesure / visite</button></div><p class="mut" style="margin-top:-6px">Courbes de référence OMS de 0 à 2 ans (${P.sex==='F'?'filles':'garçons'}) : la zone foncée va du 15e au 85e percentile, la zone claire du 3e au 97e. Le point rouge, ce sont les mesures notées à chaque visite.</p>${card('poids','Poids','kg')}${card('taille','Taille','cm')}${card('pc','Périmètre crânien','cm')}`}
+ if(sub==='Visites'){const L=V('visite').sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  return `<div class="bar"><h2>Visites et comptes rendus</h2><button class="pri" data-add="visite">+ Visite</button></div><p class="mut" style="margin-top:-6px">Après chaque rendez-vous chez le pédiatre ou le médecin : poids, taille, vaccins faits, compte rendu. Les vaccins et l'examen sont cochés dans le carnet automatiquement.</p><div class="list">${L.map(rowHTML).join('')||empty('Aucune visite notée pour le moment.')}</div>`}
  return '';
 }
 const vueGrid=v=>`<div class="vue"><b></b><b>Sphère</b><b>Cylindre</b><b>Axe</b><b>OD</b><span>${esc(v.odS||'–')}</span><span>${esc(v.odC||'–')}</span><span>${esc(v.odA||'–')}</span><b>OG</b><span>${esc(v.ogS||'–')}</span><span>${esc(v.ogC||'–')}</span><span>${esc(v.ogA||'–')}</span></div>${v.add?`<p class="mut">Addition : ${esc(v.add)}</p>`:''}`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ckall]');if(!b)return;const w=b.dataset.ckall;const doc=carnetDoc(w);const t=today();
- for(const c of carnetFor(w))if(!c.done&&c.due<=t)doc.done[c.k]=c.due;save(doc)});
+ for(const c of carnetFor(w))if(!c.done&&!c.opt&&c.due<=t)doc.done[c.k]={d:c.due};save(doc)});
+
+/* ---------- croissance (OMS) ---------- */
+function omsAt(k,m,sex){const T=OMS[sex==='F'?'F':'H'][k==='poids'?'p':k==='taille'?'t':'c'];if(m<0||m>24)return null;const a=Math.floor(m),b=Math.min(24,a+1),f=m-a;return T[a].map((v,i)=>v+(T[b][i]-v)*f)}
+function pctTxt(k,m,v){const r=omsAt(k,m,pOf(cur).sex);if(!r)return 'Au-delà de 2 ans : compare avec la courbe du carnet de santé.';
+ if(v<r[0])return 'Sous le 3e percentile : à signaler au médecin.';if(v>r[4])return 'Au-dessus du 97e percentile : à signaler au médecin.';
+ return v<r[1]?'Entre le 3e et le 15e percentile.':v<r[2]?'Entre le 15e et le 50e percentile (médiane).':v<r[3]?'Entre la médiane et le 85e percentile.':'Entre le 85e et le 97e percentile.'}
+function drawGrowth(){const P=pOf(cur);if(!P.birth)return;const vs=VW('visite',cur);
+ for(const k of ['poids','taille','pc']){const svg=document.getElementById('g_'+k);if(!svg)continue;
+  const pts=vs.filter(v=>num(v[k])>0&&v.date).map(v=>({m:ageMonths(P.birth,v.date),v:num(v[k])})).filter(x=>x.m<=24.5).sort((a,b)=>a.m-b.m);
+  const mx=Math.min(24,Math.max(6,Math.ceil((pts.length?pts[pts.length-1].m:ageMonths(P.birth))+2)));
+  const T=OMS[P.sex==='F'?'F':'H'][k==='poids'?'p':k==='taille'?'t':'c'].slice(0,mx+1);
+  const W=svg.clientWidth||340,H=220,Pd={l:38,r:10,t:10,b:26};
+  let y0=Math.min(...T.map(r=>r[0]),...pts.map(p=>p.v)),y1=Math.max(...T.map(r=>r[4]),...pts.map(p=>p.v));const pdv=(y1-y0)*.05;y0-=pdv;y1+=pdv;
+  const X=m=>Pd.l+m/mx*(W-Pd.l-Pd.r),Y=v=>Pd.t+(1-(v-y0)/(y1-y0))*(H-Pd.t-Pd.b);
+  const band=(a,b)=>T.map((r,m)=>X(m)+','+Y(r[a])).join(' ')+' '+T.map((r,m)=>[m,r]).reverse().map(([m,r])=>X(m)+','+Y(r[b])).join(' ');
+  let s=`<polygon points="${band(0,4)}" fill="#2c66b8" opacity=".12"/><polygon points="${band(1,3)}" fill="#2c66b8" opacity=".16"/><polyline fill="none" stroke="#2c66b8" stroke-width="1.5" stroke-dasharray="4 3" points="${T.map((r,m)=>X(m)+','+Y(r[2])).join(' ')}"/>`;
+  for(let i=0;i<=4;i++){const v=y0+(y1-y0)*i/4;s+=`<text x="${Pd.l-5}" y="${Y(v)+4}" font-size="11" text-anchor="end" fill="currentColor" opacity=".65">${Math.round(v*10)/10}</text>`}
+  const step=mx<=12?2:4;for(let m=0;m<=mx;m+=step)s+=`<text x="${X(m)}" y="${H-6}" font-size="11" text-anchor="middle" fill="currentColor" opacity=".65">${m===0?'naiss.':m+' m'}</text>`;
+  if(pts.length>1)s+=`<polyline fill="none" stroke="#ff5a4e" stroke-width="2.5" points="${pts.map(p=>X(p.m)+','+Y(p.v)).join(' ')}"/>`;
+  for(const p of pts)s+=`<circle cx="${X(p.m)}" cy="${Y(p.v)}" r="4.5" fill="#ff5a4e" stroke="#fff" stroke-width="1.5"/>`;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.style.color=getComputedStyle(document.body).color;svg.innerHTML=s}}
+addEventListener('resize',()=>{if(sub==='Croissance')drawGrowth()});
 
 /* ---------- courbe ---------- */
 let ro=null;
@@ -516,7 +622,7 @@ function paint(){const svg=$('#chart');if(!svg)return;const W=svg.clientWidth||3
 const fld=(k,l,v,type='text',extra='')=>`<div class="f"><label for="x_${k}">${l}</label><input id="x_${k}" name="${k}" type="${type}" value="${esc(v)}" ${extra}></div>`;
 const sel=(k,l,v,opts)=>`<div class="f"><label for="x_${k}">${l}</label><select id="x_${k}" name="${k}">${opts.map(o=>{const[val,lab]=Array.isArray(o)?o:[o,o];return `<option value="${esc(val)}" ${val===v?'selected':''}>${esc(lab)}</option>`}).join('')}</select></div>`;
 const area=(k,l,v,r=3)=>`<div class="f"><label for="x_${k}">${l}</label><textarea id="x_${k}" name="${k}" rows="${r}">${esc(v)}</textarea></div>`;
-const who=v=>sel('who','Pour qui',v||(cur!=='Tous'?cur:ME()),persons());
+const who=v=>sel('who','Pour qui',v||cur,persons());
 let pending=[];
 const filesBox=(ai)=>`<div class="f"><label>Fichiers (photo ou PDF)</label><div class="files" id="fbox"></div><input type="file" id="fin" accept="image/*,application/pdf" multiple style="min-height:auto;border:0;padding:6px 0">${ai&&sample?'<button type="button" id="fillAi">Remplir automatiquement depuis le fichier</button>':''}<div class="mut" id="fmsg"></div></div>`;
 function drawFiles(){const b=$('#fbox');if(!b)return;b.innerHTML=pending.map((f,k)=>`<span class="file">${/^image/.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:''}<a href="${esc(furl(f.id))}" target="_blank" rel="noopener">${esc(f.name)}</a><button type="button" data-rm="${k}" aria-label="Retirer">✕</button></span>`).join('');
@@ -542,10 +648,14 @@ function openForm(kind,it={}){
  if(kind==='fact'){const links=items.filter(i=>(i.kind==='rdv'||i.kind==='ordo')&&vis(i)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(i=>[i.id,(i.kind==='rdv'?'RDV ':'Ordo. ')+(i.spec||i.title||'')+' – '+nice(i.date)]);
   h+=fld('title','Objet',it.title)+sel('cat','Catégorie',it.cat||CATS[0],CATS)+`<div class="row2">${fld('date','Date',it.date||today(),'date')}${fld('amount','Montant payé (€)',it.amount,'text','inputmode="decimal"')}</div>`+sel('rb','Remboursement',it.rb||'attente',[['attente','En attente'],['recu','Reçu'],['aucun','Pas de remboursement']])+`<div class="row2">${fld('secu','Remboursé Sécu (€)',it.secu,'text','inputmode="decimal"')}${fld('mut','Remboursé mutuelle (€)',it.mut,'text','inputmode="decimal"')}</div>`+sel('link','Liée à',it.link||'',[['','Aucun lien'],...links])+who(it.who)+filesBox(true)}
  if(kind==='ana')h+=fld('title','Type',it.title||'Prise de sang')+`<div class="row2">${fld('date','Date',it.date||today(),'date')}${fld('lab','Laboratoire',it.lab)}</div>`+who(it.who)+area('vals','Valeurs (si tu préfères les taper)',it.vals)+filesBox(false);
- if(kind==='trt'){const ords=items.filter(i=>i.kind==='ordo'&&vis(i)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(i=>[i.id,(i.title||i.cat)+' – '+nice(i.date)]);
-  h+=fld('title','Médicament',it.title,'text','required')+fld('poso','Posologie (ex. 1 comprimé matin et soir)',it.poso)+`<div class="row2">${fld('date','Début',it.date||today(),'date')}${fld('end','Fin (vide si au long cours)',it.end,'date')}</div>`+sel('link','Ordonnance',it.link||'',[['','Aucune'],...ords])+who(it.who)+area('notes','Notes',it.notes)}
- if(kind==='vac')h+=sel('title','Vaccin',it.title||VACS[0],VACS)+`<div class="row2">${fld('date','Date de l\'injection',it.date||today(),'date')}${fld('years','Rappel dans (années)',it.years??'','number','min="0" inputmode="numeric"')}</div>`+fld('next','Ou date du rappel',it.next,'date')+who(it.who)+fld('lot','Lot / lieu',it.lot)+filesBox(false);
+ if(kind==='trt'){if(!it.id&&!it.date)it.date=today();const ords=items.filter(i=>i.kind==='ordo'&&vis(i)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(i=>[i.id,(i.title||i.cat)+' – '+nice(i.date)]);
+  h+=fld('title','Médicament',it.title,'text','required')+fld('poso','Posologie (ex. 1 comprimé matin et soir)',it.poso)+`<div class="row2">${fld('date','Début',it.date||today(),'date')}${fld('end','Fin (vide si au long cours)',it.end,'date')}</div>`+sel('link','Ordonnance',it.link||'',[['','Aucune'],...ords])+who(it.who)+area('notes','Notes',it.notes)+filesBox(true)}
+ if(kind==='vac')h+=sel('vk','Vaccin',it.vk||vacKey(it.title?it:{vk:'dtcap'}),VACS.map(v=>[v[0],v[1]]))+`<div class="f"><label for="x_prod">Nom du vaccin (marque)</label><input id="x_prod" name="prod" list="prodL" value="${esc(it.prod||'')}"><datalist id="prodL">${PRODS.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div><div class="row2">${fld('date','Date de l\'injection',it.date||today(),'date')}${fld('lot','N° de lot',it.lot)}</div><div class="row2">${fld('years','Rappel dans (années)',it.years??'','number','min="0" inputmode="numeric"')}${fld('next','Ou date du rappel',it.next,'date')}</div>`+fld('doc','Fait par (médecin, pharmacie)',it.doc)+who(it.who)+filesBox(true);
  if(kind==='vue')h+=`${fld('date','Date de l\'ordonnance',it.date||today(),'date')}<p class="mut">Œil droit (OD)</p><div class="row3">${fld('odS','Sphère',it.odS)}${fld('odC','Cylindre',it.odC)}${fld('odA','Axe',it.odA)}</div><p class="mut">Œil gauche (OG)</p><div class="row3">${fld('ogS','Sphère',it.ogS)}${fld('ogC','Cylindre',it.ogC)}${fld('ogA','Axe',it.ogA)}</div><div class="row2">${fld('add','Addition',it.add)}${fld('until','Valable jusqu\'au',it.until,'date')}</div>`+area('lens','Lentilles (marque, rayon, diamètre)',it.lens,2)+who(it.who)+filesBox(true);
+ if(kind==='visite'){const C=carnetFor(it.who||cur),d0=it.date||today();
+  const exs=C.filter(c=>c.ty==='ex'&&(!c.done||c.info.visite===it.id)).filter(c=>c.due<=addM(d0,2)).slice(-4);
+  const vxs=C.filter(c=>(c.ty==='va'||c.ty==='im')&&(!c.done||(it.vx||[]).includes(c.k))&&c.due<=addM(d0,2)&&c.due>=addM(d0,-24));
+  h+=`<div class="row2">${fld('date','Date',d0,'date','required')}${sel('motif','Motif',it.motif||'Examen de suivi',['Examen de suivi','Vaccination','Consultation (malade)','Urgences','Autre'])}</div>`+sel('exam','Examen obligatoire réalisé',it.exam??(exs.filter(c=>!c.done).sort((x,y)=>Math.abs(pd(x.due)-pd(d0))-Math.abs(pd(y.due)-pd(d0)))[0]||{}).k??'',[['','Aucun'],...exs.map(c=>[c.k,c.l+' (prévu le '+nice(c.due)+')'])])+fld('doc','Médecin',it.doc)+`<div class="row3">${fld('poids','Poids (kg)',it.poids,'text','inputmode="decimal"')}${fld('taille','Taille (cm)',it.taille,'text','inputmode="decimal"')}${fld('pc','Périm. crânien (cm)',it.pc,'text','inputmode="decimal"')}</div>`+(vxs.length?`<div class="f"><label>Vaccins faits pendant la visite</label>${vxs.map(c=>`<label style="display:flex;gap:10px;align-items:center;font-weight:400;color:var(--ink);min-height:40px"><input type="checkbox" name="vx_${esc(c.k)}" ${(it.vx||[]).includes(c.k)?'checked':''} style="width:22px;height:22px">${esc(c.l)}</label>`).join('')}</div>`:'')+fld('vprod','Nom des vaccins / lots (facultatif)',it.vprod)+area('cr','Compte rendu',it.cr,4)+area('conseils','Conseils, alimentation, à surveiller',it.conseils,2)+fld('next','Prochain rendez-vous',it.next,'date')+`<input type="hidden" name="who" value="${esc(it.who||cur)}">`+filesBox(true)}
  if(kind==='carte')h+=sel('ctype','Type',it.ctype||'vitale',[['vitale','Carte Vitale'],['mutuelle','Carte de mutuelle'],['autre','Autre carte']])+fld('title','Nom (ex. Carte Vitale, nom de la mutuelle)',it.title||'')+fld('num','Numéro',it.num)+who(it.who)+fld('tel','Téléphone / site',it.tel)+area('notes','Notes (n° adhérent, tiers payant…)',it.notes)+filesBox(false);
  if(kind==='fiche')h+=`<input type="hidden" name="who" value="${esc(it.who)}">`+sel('blood','Groupe sanguin',it.blood||'',['','A+','A−','B+','B−','AB+','AB−','O+','O−'])+area('allergies','Allergies',it.allergies,2)+area('hist','Antécédents (opérations, maladies)',it.hist,2)+`<div class="row2">${fld('doc','Médecin traitant',it.doc)}${fld('docTel','Téléphone',it.docTel,'tel')}</div>`+area('contacts','Personnes à prévenir (nom et téléphone)',it.contacts,2)+area('notes','Notes',it.notes,2);
  h+=`<div class="acts"><button class="pri" type="submit">Enregistrer</button><button type="button" id="cnl">Annuler</button>${isNew||kind==='fiche'?'':'<button type="button" id="del" style="margin-left:auto;color:var(--acc)">Supprimer</button>'}</div><p class="mut" id="fmsg2"></p></form>`;
@@ -553,11 +663,12 @@ function openForm(kind,it={}){
  $('#cnl').onclick=close;
  if($('#del'))$('#del').onclick=async e=>{if(e.target.dataset.c!=='1'){e.target.dataset.c='1';e.target.textContent='Confirmer la suppression';return}await remove(it);close()};
  $('#frm').onsubmit=async e=>{e.preventDefault();const o={...it,kind,files:pending.slice()};delete o._scan;
-  for(const el of e.target.elements)if(el.name)o[el.name]=el.value.trim();
+  const vx=[];for(const el of e.target.elements){if(!el.name)continue;if(el.type==='checkbox'){if(el.name.startsWith('vx_')&&el.checked)vx.push(el.name.slice(3));continue}o[el.name]=el.value.trim()}
+  if(kind==='visite')o.vx=vx;if(kind==='vac')o.title=vacName(o.vk);
   if(kind==='vac'&&!o.next&&num(o.years)>0&&o.date)o.next=addM(o.date,num(o.years)*12);
   if(kind==='fact'&&(num(o.secu)||num(o.mut))&&o.rb==='attente')o.rb='recu';
   if(!o.id){o.id=uid();o.created=Date.now()}
-  if(await save(o))close();else $('#fmsg2').textContent='Enregistrement impossible pour le moment.'};
+  if(await save(o)){if(kind==='visite')await apresVisite(o,it);close()}else $('#fmsg2').textContent='Enregistrement impossible pour le moment.'};
 }
 function openFiche(w){openForm('fiche',items.find(i=>i.kind==='fiche'&&i.who===w)||{id:'fiche_'+slug(w),who:w,kind:'fiche'})}
 
@@ -574,21 +685,38 @@ function openView(id){
  if(linked.length)h+=`<h3 style="margin:14px 0 8px">Liés</h3><div class="list">${linked.map(rowHTML).join('')}</div>`;
  if((i.files||[]).length)h+=`<h3 style="margin:14px 0 8px">Fichiers</h3><div class="files">${i.files.map(f=>`<a class="file" href="${esc(furl(f.id))}" target="_blank" rel="noopener">${/^image/.test(f.type)?`<img src="${esc(furl(f.id))}" alt="">`:''}${esc(f.name)}</a>`).join('')}</div>`;
  if(i.kind==='ana'){h+=(i.values||[]).length?`<table class="vals">${i.values.map(v=>`<tr><td>${esc(v.n)}</td><td class="${outR(v)?'out':''}">${esc(v.v)} ${esc(v.u||'')}</td><td class="mut">${v.lo!=null||v.hi!=null?esc((v.lo??'…')+' – '+(v.hi??'…')):''}</td></tr>`).join('')}</table>`:'';h+=`<div class="ai" id="aiOut">${i.ai?esc(i.ai):'Pas encore d\'explication.'}</div><p class="mut" id="aiMsg"></p>`}
- h+=`<div class="acts"><button class="pri" id="edit">Modifier</button>${i.kind==='rdv'&&dl?'<button id="cal">+ Calendrier iPhone</button>':''}${i.kind==='ana'&&sample?`<button id="aiGo">${i.ai?'Réexpliquer':'Expliquer avec l’IA'}</button>`:''}${i.kind==='ordo'||i.kind==='rdv'?`<button id="addF">+ Facture liée</button>`:''}<button id="cls">Fermer</button></div>`;
+ h+=`<div class="acts"><button class="pri" id="edit">Modifier</button>${i.kind==='rdv'&&dl?'<button id="cal">+ Calendrier iPhone</button>':''}${i.kind==='ana'&&sample?`<button id="aiGo">${i.ai?'Réexpliquer':'Expliquer avec l’IA'}</button>`:''}${i.kind==='ordo'||i.kind==='rdv'?`<button id="addF">+ Facture liée</button>`:''}${i.kind==='trt'?'<button id="prise">Rappels de prise</button>':''}<button id="cls">Fermer</button></div>`;
  open(h);
  $('#cls').onclick=close;$('#edit').onclick=()=>openForm(i.kind,i);
  if($('#addF'))$('#addF').onclick=()=>openForm('fact',{link:i.id,cat:i.cat||catOf(i.spec),who:i.who,date:today()});
  if($('#cal'))$('#cal').onclick=()=>icsRdv(i);
  if($('#aiGo'))$('#aiGo').onclick=()=>explain(i);
+ if($('#prise'))$('#prise').onclick=()=>rappelsPrise(i);
  document.querySelectorAll('[data-med]').forEach(b=>b.onclick=()=>{const m=i.meds.split('\n').filter(x=>x.trim())[+b.dataset.med];const[n,...r]=m.split(/\s[–-]\s/);openForm('trt',{title:n.trim(),poso:r.join(' – ').trim(),link:i.id,who:i.who,date:i.date||today()})});
 }
 const catOf=s=>({'Dentiste':'Dentiste','Ophtalmologue':'Ophtalmo / lunettes','Médecin généraliste':'Généraliste','Kinésithérapeute':'Kiné','Pédiatre':'Pédiatre','Prise de sang':'Laboratoire'})[s]||'Spécialiste';
 
 /* ---------- carnet ---------- */
-function carnetDoc(w){const c=items.find(i=>i.kind==='carnet'&&i.who===w);return c?{...c,done:{...(c.done||{})}}:{id:'carnet_'+slug(w),kind:'carnet',who:w,done:{}}}
-function toggleCarnet(w,k){const d=carnetDoc(w);if(d.done[k])delete d.done[k];else d.done[k]=today();save(d)}
+function carnetDoc(w){const c=items.find(i=>i.kind==='carnet'&&i.who===w);return c?{...c,done:{...(c.done||{})}}:{id:'carnet_'+slug(w),kind:'carnet',who:w,done:{},birth:pOf(w).birth||''}}
+function toggleCarnet(w,k){const d=carnetDoc(w);if(d.done[k])delete d.done[k];else d.done[k]={d:today()};save(d)}
+function openCarnet(w,k){const c=carnetFor(w).find(x=>x.k===k);if(!c)return;const inf=c.info||{};
+ open(`<h2>${esc(c.l)}</h2><p class="mut" style="margin-top:-6px">${esc([c.s,'Prévu le '+nice(c.due)].filter(Boolean).join(' · '))}</p><form id="ckF">${fld('d','Fait le',c.done||today(),'date','required')}${c.prods.length?`<div class="f"><label for="x_prod">Nom du vaccin</label><input id="x_prod" name="prod" list="pl" value="${esc(inf.prod||'')}"><datalist id="pl">${c.prods.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>`:''}${c.ty!=='ex'&&c.ty!=='dent'?fld('lot','N° de lot',inf.lot):''}${fld('doc','Médecin / lieu',inf.doc)}${area('notes','Notes (réaction, conseils…)',inf.notes,2)}<div class="acts"><button class="pri">Enregistrer</button>${c.done?'<button type="button" id="ckU" style="color:var(--acc)">Marquer non fait</button>':''}<button type="button" id="ckC">Annuler</button></div></form>`);
+ $('#ckC').onclick=close;if($('#ckU'))$('#ckU').onclick=async()=>{const d=carnetDoc(w);delete d.done[k];await save(d);close()};
+ $('#ckF').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,d=carnetDoc(w);d.done[k]={...(inf.visite?{visite:inf.visite}:{}),d:f.d.value,prod:f.prod?f.prod.value.trim():'',lot:f.lot?f.lot.value.trim():'',doc:f.doc.value.trim(),notes:f.notes.value.trim()};await save(d);close()}}
+async function apresVisite(o,old){const w=o.who||cur,d=carnetDoc(w);let ch=false;
+ for(const k of Object.keys(d.done)){const v=d.done[k];if(v&&typeof v==='object'&&v.visite===o.id&&!(o.vx||[]).includes(k)&&k!==o.exam){delete d.done[k];ch=true}}
+ for(const k of [...(o.vx||[]),...(o.exam?[o.exam]:[])]){const prev=typeof d.done[k]==='object'?d.done[k]:{};d.done[k]={...prev,d:o.date,doc:o.doc||prev.doc||'',visite:o.id,prod:prev.prod||(o.vprod||'')};ch=true}
+ if(ch)await save(d);
+ if(o.next&&o.next!==(old&&old.next)&&!items.some(i=>i.kind==='rdv'&&i.who===w&&i.date===o.next))await save({id:uid(),kind:'rdv',spec:'Pédiatre',date:o.next,title:o.doc||'',who:w,created:Date.now()})}
 
 /* ---------- calendrier (.ics) ---------- */
+function rappelsPrise(i){open(`<h2>Rappels de prise</h2><p class="mut" style="margin-top:-6px">${esc(i.title)}${i.poso?' · '+esc(i.poso):''}. Les rappels sont ajoutés au calendrier de l'iPhone, une alerte à chaque prise${i.end?', jusqu\'au '+esc(nice(i.end)):', pendant 30 jours'}.</p><form id="rpF">${fld('h','Heures de prise (séparées par des virgules)','08:00, 20:00')}<div class="acts"><button class="pri">Ajouter au calendrier</button><button type="button" id="rpC">Annuler</button></div></form>`);
+ $('#rpC').onclick=close;$('#rpF').onsubmit=async e=>{e.preventDefault();const hs=e.target.elements.h.value.split(/[,;\s]+/).map(x=>x.trim()).filter(x=>/^\d{1,2}[:h]\d{2}$/.test(x)).map(x=>x.replace('h',':').padStart(5,'0'));if(!hs.length)return;
+  const st=new Date(),stamp=st.getUTCFullYear()+pad(st.getUTCMonth()+1)+pad(st.getUTCDate())+'T'+pad(st.getUTCHours())+pad(st.getUTCMinutes())+'00Z',d0=(i.date&&i.date>today()?i.date:today()).replace(/-/g,'');
+  const fin=(i.end||addD(today(),30)).replace(/-/g,'')+'T235959';
+  const ev=hs.map(x=>['BEGIN:VEVENT','UID:'+uid()+'@masante','DTSTAMP:'+stamp,'DTSTART:'+d0+'T'+x.replace(':','')+'00','DURATION:PT10M','RRULE:FREQ=DAILY;UNTIL='+fin,'SUMMARY:'+icsEsc('Prendre '+i.title+(i.who&&i.who!==ME()?' ('+i.who+')':'')),'DESCRIPTION:'+icsEsc(i.poso||''),'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:Médicament','END:VALARM','END:VEVENT'].join('\r\n'));
+  const txt=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ma sante//FR',...ev,'END:VCALENDAR'].join('\r\n');close();await saveFile('prise-'+slug(i.title)+'.ics',new Blob([txt],{type:'text/calendar'}))}}
+
 const icsEsc=s=>String(s||'').replace(/[\\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
 async function dlIcs(name,ev){
  if(!dl)return;const st=new Date(),stamp=st.getUTCFullYear()+pad(st.getUTCMonth()+1)+pad(st.getUTCDate())+'T'+pad(st.getUTCHours())+pad(st.getUTCMinutes())+'00Z';
@@ -637,7 +765,7 @@ scanIn.onchange=async()=>{const f=scanIn.files[0];scanIn.value='';if(!f)return;
   $('#scMsg').textContent='L’IA lit le document…';const r=await readDoc([file]);
   const kind={ordonnance:'ordo',facture:'fact',analyse:'ana','rendez-vous':'rdv',lunettes:'vue'}[r.type]||'ordo';
   const o=mapScan(r,kind);if(kind==='rdv'&&!o.date)o.date=today();if(kind==='fact')o.rb=(r.secu||r.mutuelle)?'recu':'attente';
-  openForm(kind,{...o,files:[file],who:cur!=='Tous'?cur:ME(),_scan:1})}
+  openForm(kind,{...o,files:[file],who:cur,_scan:1})}
  catch(e){const m=$('#scMsg');if(m)m.textContent=errMsg(e)+' Tu peux remplir le formulaire à la main.';setTimeout(()=>{if($('#scMsg'))openForm('ordo',{})},1800)}};
 
 async function explain(i){
@@ -661,7 +789,7 @@ Ne reprends que les valeurs visibles, n'en invente aucune. min et max sont les b
  if($('#aiGo'))$('#aiGo').disabled=false}
 
 /* ---------- dossier PDF ---------- */
-$('#pdfBtn').onclick=()=>{open(`<h2>Dossier PDF</h2><p class="mut">Un résumé à envoyer à un nouveau médecin : fiche urgence, traitements, vaccins, lunettes, dernières analyses, rendez-vous et ordonnances.</p><form id="pf">${sel('who','Pour qui',cur!=='Tous'?cur:ME(),persons())}<div class="acts"><button class="pri">Créer le PDF</button><button type="button" id="pc">Annuler</button></div><p class="mut" id="pm"></p></form>`);
+$('#pdfBtn').onclick=()=>{open(`<h2>Dossier PDF</h2><p class="mut">Un résumé à envoyer à un nouveau médecin : fiche urgence, traitements, vaccins, carnet et croissance, lunettes, dernières analyses, rendez-vous et ordonnances.</p><form id="pf">${sel('who','Pour qui',cur,persons())}<div class="acts"><button class="pri">Créer le PDF</button><button type="button" id="pc">Annuler</button></div><p class="mut" id="pm"></p></form>`);
  $('#pc').onclick=close;$('#pf').onsubmit=async e=>{e.preventDefault();const w=e.target.elements.who.value;$('#pm').textContent='Création…';
   try{await makePdf(w);$('#pm').textContent='PDF prêt.'}catch(err){$('#pm').textContent=dl?'Création impossible pour le moment.':'Le téléchargement n\'est pas disponible ici.'}}};
 async function makePdf(w){
@@ -676,7 +804,8 @@ async function makePdf(w){
  H('Informations essentielles');[['Groupe sanguin',f.blood],['Allergies',f.allergies],['Antécédents',f.hist],['Médecin traitant',[f.doc,f.docTel].filter(Boolean).join(' - ')],['Personnes à prévenir',f.contacts]].forEach(([a,b])=>line(a+' : '+(b||'non renseigné')));
  H('Traitements en cours');const tr=of('trt').filter(i=>!i.end||i.end>=t);tr.length?tr.forEach(i=>line('- '+i.title+(i.poso?' : '+i.poso:'')+(i.date?' (depuis le '+nice(i.date)+')':''))):line('Aucun');
  H('Vaccins');const vc=of('vac').sort((a,b)=>(b.date||'').localeCompare(a.date||''));vc.length?vc.forEach(i=>line('- '+i.title+' : '+nice(i.date)+(i.next?' (rappel '+nice(i.next)+')':''))):line('Non renseigné');
- const cn=carnetFor(w).filter(c=>c.done);if(cn.length){H('Carnet de santé');cn.forEach(c=>line('- '+c.l+(c.s?' ('+c.s+')':'')+' : '+nice(c.done)))}
+ const cn=carnetFor(w).filter(c=>c.done);if(cn.length){H('Carnet de santé');cn.forEach(c=>line('- '+c.l+' : '+nice(c.done)+(c.info.prod?' - '+c.info.prod:'')+(c.info.lot?' (lot '+c.info.lot+')':'')))}
+ const vsP=of('visite').filter(v=>v.poids||v.taille||v.pc).sort((a,b)=>(a.date||'').localeCompare(b.date||''));if(vsP.length){H('Croissance');vsP.forEach(v=>line('- '+nice(v.date)+' : '+[v.poids?v.poids+' kg':'',v.taille?v.taille+' cm':'',v.pc?'PC '+v.pc+' cm':''].filter(Boolean).join(', ')))}
  const vu=of('vue').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];if(vu){H('Correction visuelle ('+nice(vu.date)+')');line(`OD : sph ${vu.odS||'-'} cyl ${vu.odC||'-'} axe ${vu.odA||'-'}   OG : sph ${vu.ogS||'-'} cyl ${vu.ogC||'-'} axe ${vu.ogA||'-'}${vu.add?'   Add '+vu.add:''}`);if(vu.lens)line('Lentilles : '+vu.lens)}
  const an=of('ana').filter(a=>(a.values||[]).length).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,3);
  if(an.length){H('Dernières analyses');an.forEach(a=>{line(nice(a.date)+(a.lab?' - '+a.lab:''),11,true);a.values.forEach(v=>line(`${outR(v)?'! ':'  '}${v.n} : ${v.v} ${v.u||''}${v.lo!=null||v.hi!=null?'  (réf. '+(v.lo??'…')+' - '+(v.hi??'…')+')':''}`,9))})}
@@ -690,14 +819,14 @@ let eP=[],eS=[];
 const inp='min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);width:100%';
 function renderSet(){eP=people.map(x=>({...x}));eS=specs.map(x=>({...x}));drawSet()}
 function drawSet(){
- $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row2"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Visible par toute la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
- $('#setL').innerHTML=eS.map((s,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div style="display:grid;gap:8px"><input aria-label="Spécialité" data-sk="${k}" data-f="name" value="${esc(s.name)}" style="${inp}"><div class="row3"><label class="mut">Tous les (mois)<input type="number" min="0" data-sk="${k}" data-f="m" value="${esc(s.m)}" style="${inp}"></label><label class="mut">Relance (mois avant)<input type="number" min="0" data-sk="${k}" data-f="lead" value="${esc(s.lead)}" style="${inp}"></label><label class="mut">Pour<select data-sk="${k}" data-f="for" style="${inp}">${[['tous','Tous'],['adulte','Adultes'],['enfant','Enfants']].map(([v,l])=>`<option value="${v}" ${(s.for||'adulte')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><button data-sx="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
+ $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row3"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><select data-pk="${k}" data-f="sex" style="${inp}"><option value="H" ${p.sex!=='F'?'selected':''}>Homme / garçon</option><option value="F" ${p.sex==='F'?'selected':''}>Femme / fille</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Visible par toute la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
+ $('#setL').innerHTML=eS.map((s,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div style="display:grid;gap:8px"><input aria-label="Spécialité" data-sk="${k}" data-f="name" value="${esc(s.name)}" style="${inp}"><div class="row3"><label class="mut">Tous les (mois)<input type="number" min="0" data-sk="${k}" data-f="m" value="${esc(s.m)}" style="${inp}"></label><label class="mut">Relance (mois avant)<input type="number" min="0" data-sk="${k}" data-f="lead" value="${esc(s.lead)}" style="${inp}"></label><label class="mut">Pour<select data-sk="${k}" data-f="for" style="${inp}">${[['tous','Tous'],['adulte','Adultes'],['enfant','Enfants']].map(([v,l])=>`<option value="${v}" ${(s.for||'adulte')===v?'selected':''}>${l}</option>`).join('')}</select><select data-sk="${k}" data-f="sexe" style="${inp};margin-top:4px">${[['tous','Les deux'],['F','Femmes'],['H','Hommes']].map(([v,l])=>`<option value="${v}" ${(s.sexe||'tous')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><button data-sx="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
  document.querySelectorAll('[data-pk]').forEach(x=>x.oninput=x.onchange=()=>{eP[+x.dataset.pk][x.dataset.f]=x.type==='checkbox'?x.checked:x.value});
  document.querySelectorAll('[data-sk]').forEach(x=>x.oninput=x.onchange=()=>{const f=x.dataset.f;eS[+x.dataset.sk][f]=f==='m'||f==='lead'?Number(x.value)||0:x.value});
  document.querySelectorAll('[data-px]').forEach(x=>x.onclick=()=>{eP.splice(+x.dataset.px,1);drawSet()});
  document.querySelectorAll('[data-sx]').forEach(x=>x.onclick=()=>{eS.splice(+x.dataset.sx,1);drawSet()})}
-$('#addP').onclick=()=>{eP.push({name:'Nouvelle personne',type:'adulte'});drawSet()};
-$('#addSpec').onclick=()=>{eS.push({name:'Nouvelle spécialité',m:12,lead:3,for:'adulte'});drawSet()};
+$('#addP').onclick=()=>{eP.push({name:'Nouvelle personne',type:'adulte',sex:'H',shared:true});drawSet()};
+$('#addSpec').onclick=()=>{eS.push({name:'Nouvelle spécialité',m:12,lead:3,for:'adulte',sexe:'tous'});drawSet()};
 $('#saveSet').onclick=async()=>{
  const P=eP.filter(p=>p.name.trim()).map(p=>({...p,name:p.name.trim()})),S=eS.filter(s=>s.name.trim());
  if(!db){$('#setMsg').textContent='Connecte-toi d\'abord.';return}
@@ -730,7 +859,7 @@ async function load(){
   if(!people.some(x=>x.name===me.name)){people.unshift({name:me.name,type:'adulte',shared:true});if(st)saveSettings(people,specs)}
   $('#status').textContent='Connecté : '+me.name+' · dossier famille à jour';merge();
  }catch(e){if(tok)$('#status').textContent=navigator.onLine===false?'Hors ligne : reconnecte-toi à internet pour voir tes données.':'Impossible de joindre le relais pour le moment.'}}
-function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',shared:true})),{name:'Marceau',type:'enfant',birth:'2026-09-02',shared:true}]}
+function defPeople(){const n=[...new Set([...famille,'Léa'])];return [...n.map(x=>({name:x,type:'adulte',sex:x==='Léa'?'F':'H',shared:true})),{name:'Marceau',type:'enfant',sex:'H',birth:'2026-09-02',shared:true}]}
 const saveSettings=(P,S)=>jput('/items/shared/settings',{kind:'settings',specs:S,people:P});
 async function sync(){if(!db||document.visibilityState!=='visible'||$('#sheet').classList.contains('on'))return;
  try{const r=await api('/rev');if(r.rev!==lastRev){const first=lastRev<0;lastRev=r.rev;if(!first)load()}}catch(e){}}
