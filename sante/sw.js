@@ -1,6 +1,6 @@
 // Service worker de « Ma santé » : la coquille de l'appli s'ouvre même sans réseau.
 // Les données de santé ne sont jamais mises en cache ici : elles restent sur le relais.
-const VERSION = "sante-v7";
+const VERSION = "sante-v8";
 const COQUILLE = ["./", "./index.html", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
