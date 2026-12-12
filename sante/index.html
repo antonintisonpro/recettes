@@ -246,6 +246,13 @@ nav button.on{color:var(--acc)}
 .det dt{font-size:13px;color:var(--mut)}.det dd{margin:0 0 10px;font-size:17px;overflow-wrap:anywhere;white-space:pre-wrap}
 .vals{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}.vals td{padding:6px 4px;border-top:1px solid var(--line)}.vals .out{color:var(--acc);font-weight:700}
 </style>
+<style>
+#toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:40;background:#10223b;color:#fff;border-radius:14px;padding:12px 16px;font-weight:700;font-size:15px;display:flex;gap:10px;align-items:center;max-width:calc(100% - 32px);box-shadow:0 8px 24px rgba(0,0,0,.25);transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast b{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#1f8a5c;flex:none;font-size:14px}
+#toast.err b{background:#ff5a4e}
+</style>
+<div id="toast" role="status" aria-live="polite"><b>✓</b><span></span></div>
 <div id="sheet" role="dialog" aria-modal="true"><div class="panel" id="panel"></div></div>
 
 <style>
@@ -399,8 +406,12 @@ async function api(path,opt={}){
 const jput=(path,o)=>api(path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(o)});
 const toDataURL=b=>new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=ko;r.readAsDataURL(b)});
 async function shrink(blob,max,q){try{const bm=await createImageBitmap(blob);const s=Math.min(1,max/Math.max(bm.width,bm.height));const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);const o=await new Promise(r=>c.toBlob(r,'image/jpeg',q));return o||blob}catch(e){return blob}}
+let toastT=0;
+function toast(msg,err){const t=$('#toast');t.querySelector('span').textContent=msg;t.querySelector('b').textContent=err?'!':'✓';t.classList.toggle('err',!!err);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),err?4200:2600)}
+const FEM=['ordo','fact','carte','visite','fiche'],SAVED=k=>(KIND[k]||'Élément')+(FEM.includes(k)?' enregistrée':' enregistré');
 async function saveFile(name,blob){
- if(/\.ics$/.test(name)){const t=await blob.text();location.href='data:text/calendar;charset=utf-8,'+encodeURIComponent(t);return}
+ if(/\.ics$/.test(name)){const t=await blob.text();const u=RELAIS+'/ics?'+new URLSearchParams({n:name.replace(/\.ics$/,''),d:b64u(new TextEncoder().encode(t))});
+  toast('Calendrier ouvert : touche « Ajouter » pour confirmer');LSs('sante_icsAt',String(Date.now()));setTimeout(()=>{location.href=u},350);return}
  const f=new File([blob],name,{type:blob.type});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
@@ -644,7 +655,7 @@ function renderSub(){
 }
 const vueGrid=v=>`<div class="vue"><b></b><b>Sphère</b><b>Cylindre</b><b>Axe</b><b>OD</b><span>${esc(v.odS||'–')}</span><span>${esc(v.odC||'–')}</span><span>${esc(v.odA||'–')}</span><b>OG</b><span>${esc(v.ogS||'–')}</span><span>${esc(v.ogC||'–')}</span><span>${esc(v.ogA||'–')}</span></div>${v.add?`<p class="mut">Addition : ${esc(v.add)}</p>`:''}`;
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ckall]');if(!b)return;const w=b.dataset.ckall;const doc=carnetDoc(w);const t=today();
- for(const c of carnetFor(w))if(!c.done&&!c.opt&&c.due<=t)doc.done[c.k]={d:c.due};save(doc)});
+ let n=0;for(const c of carnetFor(w))if(!c.done&&!c.opt&&c.due<=t){doc.done[c.k]={d:c.due};n++}save(doc).then(ok=>toast(ok?n+' ligne'+(n>1?'s':'')+' cochée'+(n>1?'s':''):'Enregistrement impossible',!ok))});
 
 /* ---------- croissance (OMS) ---------- */
 function omsAt(k,m,sex){const T=OMS[sex==='F'?'F':'H'][k==='poids'?'p':k==='taille'?'t':'c'];if(m<0||m>24)return null;const a=Math.floor(m),b=Math.min(24,a+1),f=m-a;return T[a].map((v,i)=>v+(T[b][i]-v)*f)}
@@ -701,7 +712,7 @@ async function upload(f){let b=f,type=f.type||'application/octet-stream',name=f.
 function bindFiles(kind){const i=$('#fin');if(!i)return;drawFiles();
  if(!assets){i.disabled=true;$('#fmsg').textContent='Ajout de fichiers indisponible ici.';return}
  i.onchange=async()=>{for(const f of i.files){$('#fmsg').textContent='Envoi de '+f.name+'…';
-  try{pending.push(await upload(f));drawFiles();$('#fmsg').textContent=''}catch(e){$('#fmsg').textContent=(e&&e.message)||'Envoi impossible.'}}i.value=''};
+  try{pending.push(await upload(f));drawFiles();$('#fmsg').textContent='';toast('Fichier ajouté')}catch(e){$('#fmsg').textContent=(e&&e.message)||'Envoi impossible.';toast('Envoi du fichier impossible',1)}}i.value=''};
  const b=$('#fillAi');if(b)b.onclick=async()=>{if(!pending.length){$('#fmsg').textContent='Ajoute d\'abord une photo ou un PDF.';return}
   b.disabled=true;$('#fmsg').textContent='L’IA lit le document…';
   try{const r=await readDoc(pending);const o=mapScan(r,kind);const fm=$('#frm');for(const[k,v]of Object.entries(o)){const el=fm.elements[k];if(el&&v!==''&&v!=null&&!el.value)el.value=v}$('#fmsg').textContent='Champs remplis. Vérifie avant d\'enregistrer.'}
@@ -732,7 +743,7 @@ function openForm(kind,it={}){
  if(kind==='rdv'&&!it.id){const fm=$('#frm'),pr=()=>{const d=lastDoc(fm.elements.spec.value,fm.elements.who.value);fm.elements.title.value=d?d.n:'';fm.elements.lieu.value=d?d.l:'';const N=docNames(fm.elements.spec.value,fm.elements.who.value);const s=fm.querySelector('.sugg[data-for=x_title]');if(s)s.innerHTML=N.slice(0,6).map(n=>`<button type="button" class="chip" data-fill="${esc(n)}">${esc(n)}</button>`).join('')};fm.elements.spec.addEventListener('change',pr);fm.elements.who.addEventListener('change',pr)}
  bindFiles(kind);
  $('#cnl').onclick=close;
- if($('#del'))$('#del').onclick=async e=>{if(e.target.dataset.c!=='1'){e.target.dataset.c='1';e.target.textContent='Confirmer la suppression';return}await remove(it);close()};
+ if($('#del'))$('#del').onclick=async e=>{if(e.target.dataset.c!=='1'){e.target.dataset.c='1';e.target.textContent='Confirmer la suppression';return}await remove(it);close();toast('Supprimé')};
  $('#frm').dataset.kind=kind;
  $('#frm').onsubmit=async e=>{e.preventDefault();const o={...it,kind,files:pending.slice()};delete o._scan;
   const vx=[],mtL=[];for(const el of e.target.elements){if(!el.name)continue;if(el.type==='checkbox'){if(el.name.startsWith('vx_')&&el.checked)vx.push(el.name.slice(3));if(el.name.startsWith('mt_')&&el.checked)mtL.push(el.name.slice(3));continue}o[el.name]=el.value.trim()}
@@ -743,7 +754,7 @@ function openForm(kind,it={}){
   if(await save(o)){if(kind==='visite')await apresVisite(o,it);
    if(kind==='medecin')for(const m of MEDS())if(m.id!==o.id&&(m.mt||[]).some(n=>o.mt.includes(n)))await save({...m,mt:m.mt.filter(n=>!o.mt.includes(n))});
    if(kind==='rdv')await noteDoc(o.title,o.spec);if(kind==='ordo')await noteDoc(o.doc,'');if(kind==='vac')await noteDoc(o.doc,'');if(kind==='visite')await noteDoc(o.doc,'Pédiatre');if(kind==='fiche'&&o.doc){await noteDoc(o.doc,'Médecin généraliste');const m=medOf(o.doc);if(m&&!(m.mt||[]).includes(o.who)){for(const x of MEDS())if(x!==m&&(x.mt||[]).includes(o.who))await save({...x,mt:x.mt.filter(n=>n!==o.who)});await save({...m,mt:[...(m.mt||[]),o.who],tel:m.tel||o.docTel||''})}}
-   close()}else $('#fmsg2').textContent='Enregistrement impossible pour le moment.'};
+   close();toast(SAVED(kind))}else{$('#fmsg2').textContent='Enregistrement impossible pour le moment.';toast('Enregistrement impossible, vérifie ta connexion',1)}};
 }
 function openFiche(w){openForm('fiche',items.find(i=>i.kind==='fiche'&&i.who===w)||{id:'fiche_'+slug(w),who:w,kind:'fiche'})}
 
@@ -776,11 +787,11 @@ const catOf=s=>({'Dentiste':'Dentiste','Ophtalmologue':'Ophtalmo / lunettes','M�
 
 /* ---------- carnet ---------- */
 function carnetDoc(w){const c=items.find(i=>i.kind==='carnet'&&i.who===w);return c?{...c,done:{...(c.done||{})}}:{id:'carnet_'+slug(w),kind:'carnet',who:w,done:{},birth:pOf(w).birth||''}}
-function toggleCarnet(w,k){const d=carnetDoc(w);if(d.done[k])delete d.done[k];else d.done[k]={d:today()};save(d)}
+function toggleCarnet(w,k){const d=carnetDoc(w),was=!!d.done[k];if(was)delete d.done[k];else d.done[k]={d:today()};save(d).then(ok=>toast(ok?(was?'Retiré du carnet':'Noté dans le carnet'):'Enregistrement impossible',!ok))}
 function openCarnet(w,k){const c=carnetFor(w).find(x=>x.k===k);if(!c)return;const inf=c.info||{};
  open(`<h2>${esc(c.l)}</h2><p class="mut" style="margin-top:-6px">${esc([c.s,'Prévu le '+nice(c.due)].filter(Boolean).join(' · '))}</p><form id="ckF">${fld('d','Fait le',c.done||today(),'date','required')}${c.prods.length?`<div class="f"><label for="x_prod">Nom du vaccin</label><input id="x_prod" name="prod" list="pl" value="${esc(inf.prod||'')}"><datalist id="pl">${c.prods.map(x=>`<option value="${esc(x)}">`).join('')}</datalist></div>`:''}${c.ty!=='ex'&&c.ty!=='dent'?fld('lot','N° de lot',inf.lot):''}${docFld('doc','Médecin / lieu',inf.doc??(lastDoc('Pédiatre',w)||{}).n,'Pédiatre',w)}${area('notes','Notes (réaction, conseils…)',inf.notes,2)}<div class="acts"><button class="pri">Enregistrer</button>${c.done?'<button type="button" id="ckU" style="color:var(--acc)">Marquer non fait</button>':''}<button type="button" id="ckC">Annuler</button></div></form>`);
- $('#ckC').onclick=close;if($('#ckU'))$('#ckU').onclick=async()=>{const d=carnetDoc(w);delete d.done[k];await save(d);close()};
- $('#ckF').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,d=carnetDoc(w);noteDoc(f.doc.value,'');d.done[k]={...(inf.visite?{visite:inf.visite}:{}),d:f.d.value,prod:f.prod?f.prod.value.trim():'',lot:f.lot?f.lot.value.trim():'',doc:f.doc.value.trim(),notes:f.notes.value.trim()};await save(d);close()}}
+ $('#ckC').onclick=close;if($('#ckU'))$('#ckU').onclick=async()=>{const d=carnetDoc(w);delete d.done[k];await save(d);close();toast('Retiré du carnet')};
+ $('#ckF').onsubmit=async e=>{e.preventDefault();const f=e.target.elements,d=carnetDoc(w);noteDoc(f.doc.value,'');d.done[k]={...(inf.visite?{visite:inf.visite}:{}),d:f.d.value,prod:f.prod?f.prod.value.trim():'',lot:f.lot?f.lot.value.trim():'',doc:f.doc.value.trim(),notes:f.notes.value.trim()};const ok=await save(d);close();toast(ok?'Noté dans le carnet de '+w:'Enregistrement impossible',!ok)}}
 async function apresVisite(o,old){const w=o.who||cur,d=carnetDoc(w);let ch=false;
  for(const k of Object.keys(d.done)){const v=d.done[k];if(v&&typeof v==='object'&&v.visite===o.id&&!(o.vx||[]).includes(k)&&k!==o.exam){delete d.done[k];ch=true}}
  for(const k of [...(o.vx||[]),...(o.exam?[o.exam]:[])]){const prev=typeof d.done[k]==='object'?d.done[k]:{};d.done[k]={...prev,d:o.date,doc:o.doc||prev.doc||'',visite:o.id,prod:prev.prod||(o.vprod||'')};ch=true}
@@ -869,7 +880,7 @@ Ne reprends que les valeurs visibles, n'en invente aucune. min et max sont les b
 /* ---------- dossier PDF ---------- */
 $('#pdfBtn').onclick=()=>{open(`<h2>Dossier PDF</h2><p class="mut">Un résumé à envoyer à un nouveau médecin : fiche urgence, traitements, vaccins, carnet et croissance, lunettes, dernières analyses, rendez-vous et ordonnances.</p><form id="pf">${sel('who','Pour qui',cur,persons())}<div class="acts"><button class="pri">Créer le PDF</button><button type="button" id="pc">Annuler</button></div><p class="mut" id="pm"></p></form>`);
  $('#pc').onclick=close;$('#pf').onsubmit=async e=>{e.preventDefault();const w=e.target.elements.who.value;$('#pm').textContent='Création…';
-  try{await makePdf(w);$('#pm').textContent='PDF prêt.'}catch(err){$('#pm').textContent=dl?'Création impossible pour le moment.':'Le téléchargement n\'est pas disponible ici.'}}};
+  try{await makePdf(w);$('#pm').textContent='PDF prêt.';close();toast('Dossier PDF prêt')}catch(err){$('#pm').textContent=dl?'Création impossible pour le moment.':'Le téléchargement n\'est pas disponible ici.'}}};
 async function makePdf(w){
  if(!dl)throw 0;if(!window.jspdf)await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'});let y=18;const t=today();
@@ -916,7 +927,7 @@ $('#saveSet').onclick=async()=>{
   const mv=items.filter(i=>i._loc&&i._loc!==locOf(i));for(const i of mv)await save({...i});
   for(const [n,doc] of MT){const cur0=mtOf(n);if(cur0&&!sameName(cur0.name,doc))await save({...cur0,mt:(cur0.mt||[]).filter(x=>x!==n)});if(doc){await noteDoc(doc,'Médecin généraliste');const m=medOf(doc);if(m&&!(m.mt||[]).includes(n))await save({...m,mt:[...(m.mt||[]),n]})}}
   for(const p of P)if(p.type==='enfant'&&p.birth){const c=carnetDoc(p.name);if(c.birth!==p.birth){c.birth=p.birth;await save(c)}}
-  $('#setMsg').textContent='';go('home')}catch(e){$('#setMsg').textContent='Enregistrement impossible pour le moment.'}};
+  $('#setMsg').textContent='';go('home');toast('Réglages enregistrés')}catch(e){$('#setMsg').textContent='Enregistrement impossible pour le moment.';toast('Enregistrement impossible',1)}};
 
 /* ---------- données ---------- */
 const strip=o=>{const c={};for(const[k,v]of Object.entries(o))if(!k.startsWith('_'))c[k]=v;return JSON.parse(JSON.stringify(c))};
@@ -954,6 +965,7 @@ async function start(){
  fidLabel();lastRev=-1;await sync();await load();clearInterval(polling);polling=setInterval(sync,8000);
 }
 let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;const at=+(LSg('sante_icsAt')||0);if(at&&Date.now()-at<10*60000){LSs('sante_icsAt',null);setTimeout(()=>toast('Si tu as touché « Ajouter », le rappel est dans ton calendrier'),400)}});
 document.addEventListener('visibilitychange',()=>{
  if(document.visibilityState==='hidden'){hiddenAt=Date.now();return}
  if(lockOn()&&db&&hiddenAt&&Date.now()-hiddenAt>120000){relock();return}
@@ -980,7 +992,7 @@ $('#fidBtn').onclick=async()=>{const b=$('#fidBtn');b.disabled=true;
    const c=await navigator.credentials.create({publicKey:{challenge:deB64u(o.challenge),rp:{id:o.rpId,name:'Ma santé'},user:{id:deB64u(o.uid),name:o.name,displayName:o.name},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},attestation:'none',timeout:60000}});
    const spki=c.response.getPublicKey&&c.response.getPublicKey();if(!spki)throw new Error('Cet appareil ne permet pas Face ID ici.');
    await api('/faceid/enregistrer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:c.id,spki:b64u(spki),alg:c.response.getPublicKeyAlgorithm?c.response.getPublicKeyAlgorithm():-7,clientDataJSON:b64u(c.response.clientDataJSON)})});
-   LSs('sante_fid',c.id);setTok(tok);$('#setMsg').textContent='Face ID activé : il sera demandé à chaque ouverture.'}}
+   LSs('sante_fid',c.id);setTok(tok);$('#setMsg').textContent='Face ID activé : il sera demandé à chaque ouverture.';toast('Face ID activé')}}
  catch(e){$('#setMsg').textContent=e&&e.name==='NotAllowedError'?'Activation annulée.':(e&&e.message)||'Activation impossible.'}
  b.disabled=false;fidLabel()};
 function logout(){setTok('');db=assets=sample=null;priv=[];shar=[];items=[];clearInterval(polling);render();showLogin()}
@@ -1010,7 +1022,7 @@ $('#invBtn').onclick=async()=>{const o=$('#invOut');o.style.display='block';o.te
  try{const r=await api('/invitation',{method:'POST'});const lien=location.href.split('#')[0];
   o.innerHTML=`<p style="margin:0 0 6px">Code d'invitation, valable 7 jours et une seule fois :</p><div style="font-size:32px;font-weight:800;letter-spacing:.12em">${esc(r.code)}</div><p class="mut">Envoie-le avec le lien de l'appli : ${esc(lien)}. À l'ouverture, ton proche touche « J'ai un code d'invitation ».</p><button class="sm" id="cpInv">Copier le message</button>`;
   $('#cpInv').onclick=async()=>{const t=`Voici l'appli Ma santé : ${lien}\nOuvre-la dans Safari, touche « J'ai un code d'invitation » et entre ce code : ${r.code}\nAjoute-la ensuite à ton écran d'accueil : Partager puis « Sur l'écran d'accueil ».`;
-   try{if(navigator.share){await navigator.share({text:t});return}await navigator.clipboard.writeText(t);$('#cpInv').textContent='Copié'}catch(e){}}}
+   try{if(navigator.share){await navigator.share({text:t});return}await navigator.clipboard.writeText(t);$('#cpInv').textContent='Copié';toast('Message copié')}catch(e){}}}
  catch(e){o.textContent=e.message}};
 $('#pinBtn').onclick=()=>{open(`<h2>Changer mon code</h2><form id="pinF">${fld('ancien','Code actuel','','password','inputmode="numeric" pattern="[0-9]*" maxlength="12"')}${fld('nouveau','Nouveau code (6 à 12 chiffres)','','password','inputmode="numeric" pattern="[0-9]*" maxlength="12"')}<div class="acts"><button class="pri">Enregistrer</button><button type="button" id="pinC">Annuler</button></div><p class="mut" id="pinM"></p></form>`);
  $('#pinC').onclick=close;$('#pinF').onsubmit=async e=>{e.preventDefault();try{await api('/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ancien:e.target.elements.ancien.value,nouveau:e.target.elements.nouveau.value})});close()}catch(err){$('#pinM').textContent=err.message}}};

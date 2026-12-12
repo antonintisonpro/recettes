@@ -166,6 +166,15 @@ export async function sante(req, env) {
       return json(req, { ok: true, token: await session(env, u.id), me: { id: u.id, name: u.name } });
     }
 
+    // Fichier calendrier (.ics) servi en https pour que l'iPhone propose « Ajouter au calendrier »
+    if (p === "/ics" && req.method === "GET") {
+      let txt = "";
+      try { txt = new TextDecoder().decode(deB64u(url.searchParams.get("d") || "")); } catch {}
+      if (!txt.startsWith("BEGIN:VCALENDAR") || txt.length > 12000 || /<|script/i.test(txt)) return json(req, { error: "Calendrier invalide" }, 400);
+      const nom = String(url.searchParams.get("n") || "rappel").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "rappel";
+      return new Response(txt, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="${nom}.ics"`, "Cache-Control": "no-store" } });
+    }
+
     if (p === "/faceid/defi" && req.method === "POST") return json(req, { challenge: await defi(env, ""), rpId: env.RP_ID || RP_ID });
 
     if (p === "/faceid/verifier" && req.method === "POST") {
