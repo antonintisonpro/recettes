@@ -17,7 +17,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1622);--soft:light-dark(#eef4fb,#16233a);--line:light-dark(#d8e2ee,#26364f);--ink:light-dark(#10223b,#e8eef7);--mut:light-dark(#566a85,#9fb0c8);--blue:light-dark(#163d73,#7fb1f2);--blueBg:light-dark(#163d73,#12305c);--acc:#ff5a4e;--ok:light-dark(#1f7a4d,#6fd3a0)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:hidden}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:hidden;overflow-x:clip;padding-bottom:calc(84px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{min-height:100%}
@@ -313,20 +313,40 @@ const eur=n=>num(n).toLocaleString('fr-FR',{style:'currency',currency:'EUR'});
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 
+/* Suivis et spécialités. m = tous les combien (mois), lead = relance (mois avant), for/sexe = à qui ça s'applique, amin/amax = âges (ans), g = groupe */
+const S_=(name,g,m=0,lead=0,fr='tous',sexe='tous',amin=0,amax=0)=>({name,g,m,lead,for:fr,sexe,amin,amax});
 const DEF_SPECS=[
- {name:'Médecin généraliste',m:12,lead:1,for:'adulte',sexe:'tous'},
- {name:'Dentiste',m:12,lead:6,for:'adulte',sexe:'tous'},
- {name:'Ophtalmologue',m:24,lead:6,for:'adulte',sexe:'tous'},
- {name:'Gynécologue',m:12,lead:3,for:'adulte',sexe:'F'},
- {name:'Frottis / test HPV',m:36,lead:2,for:'adulte',sexe:'F'},
- {name:'Prise de sang',m:12,lead:1,for:'adulte',sexe:'tous'},
- {name:'Dermatologue',m:0,lead:0,for:'adulte',sexe:'tous'},
- {name:'Pédiatre',m:0,lead:0,for:'enfant',sexe:'tous'},
- {name:'Kinésithérapeute',m:0,lead:0,for:'tous',sexe:'tous'},
- {name:'Autre',m:0,lead:0,for:'tous',sexe:'tous'}];
+ S_('Médecin généraliste','Suivis courants',12,1,'adulte'),S_('Dentiste','Suivis courants',12,6,'adulte'),S_('Ophtalmologue','Suivis courants',24,6,'adulte'),
+ S_('Gynécologue','Suivis courants',12,3,'adulte','F'),S_('Sage-femme','Suivis courants',0,0,'adulte','F'),S_('Pédiatre','Suivis courants',0,0,'enfant'),
+ S_('Prise de sang','Suivis courants',12,1,'adulte'),S_('Pharmacie','Suivis courants'),S_('Infirmier','Suivis courants'),
+ S_('Frottis / test HPV','Dépistages',36,2,'adulte','F',25,65),S_('Mammographie (dépistage)','Dépistages',24,2,'adulte','F',50,74),
+ S_('Test de dépistage du cancer colorectal','Dépistages',24,1,'adulte','tous',50,74),S_('Examen de prévention santé (bilan)','Dépistages'),
+ S_('Médecine du travail','Dépistages',0,0,'adulte'),
+ S_('Allergologue','Spécialistes'),S_('Anesthésiste','Spécialistes'),S_('Cardiologue','Spécialistes'),S_('Chirurgien','Spécialistes'),
+ S_('Dermatologue','Spécialistes'),S_('Endocrinologue','Spécialistes'),S_('Gastro-entérologue','Spécialistes'),S_('Gériatre','Spécialistes'),
+ S_('Hématologue','Spécialistes'),S_('Néphrologue','Spécialistes'),S_('Neurologue','Spécialistes'),S_('Oncologue','Spécialistes'),
+ S_('ORL','Spécialistes'),S_('Orthodontiste','Spécialistes'),S_('Orthopédiste','Spécialistes'),S_('Pneumologue','Spécialistes'),
+ S_('Psychiatre','Spécialistes'),S_('Rhumatologue','Spécialistes'),S_('Stomatologue','Spécialistes'),S_('Urologue','Spécialistes'),
+ S_('Médecin du sport','Spécialistes'),
+ S_('Kinésithérapeute','Paramédical'),S_('Ostéopathe','Paramédical'),S_('Chiropracteur','Paramédical'),S_('Podologue','Paramédical'),
+ S_('Orthophoniste','Paramédical'),S_('Orthoptiste','Paramédical'),S_('Psychologue','Paramédical'),S_('Psychomotricien','Paramédical'),
+ S_('Diététicien','Paramédical'),S_('Ergothérapeute','Paramédical'),S_('Audioprothésiste','Paramédical'),S_('Opticien','Paramédical'),
+ S_('Radiographie','Imagerie et examens'),S_('Échographie','Imagerie et examens'),S_('IRM','Imagerie et examens'),S_('Scanner','Imagerie et examens'),
+ S_('Mammographie','Imagerie et examens'),S_('Densitométrie osseuse','Imagerie et examens'),S_('Panoramique dentaire','Imagerie et examens'),
+ S_('Électrocardiogramme (ECG)','Imagerie et examens'),S_('Échographie cardiaque','Imagerie et examens'),S_('Holter','Imagerie et examens'),
+ S_('Doppler','Imagerie et examens'),S_('Endoscopie / coloscopie','Imagerie et examens'),S_('Fibroscopie','Imagerie et examens'),
+ S_('Électromyogramme (EMG)','Imagerie et examens'),S_('Électroencéphalogramme (EEG)','Imagerie et examens'),S_('Audiogramme','Imagerie et examens'),
+ S_('Bilan orthoptique','Imagerie et examens'),S_('Test d\'effort','Imagerie et examens'),S_('Spirométrie (souffle)','Imagerie et examens'),
+ S_('Urgences','Autre'),S_('Hospitalisation','Autre'),S_('Téléconsultation','Autre'),S_('Autre','Autre')];
+const GRPS=['Suivis courants','Dépistages','Spécialistes','Paramédical','Imagerie et examens','Autre'];
+const IMG=['Radiographie','Échographie','IRM','Scanner','Mammographie','Densitométrie osseuse','Doppler','Échographie cardiaque'];
+const ZONES=['Crâne','Sinus','Dents','Cou / cervicales','Thorax / poumons','Cœur','Abdomen','Pelvis','Bassin','Colonne dorsale','Colonne lombaire','Épaule droite','Épaule gauche','Coude droit','Coude gauche','Poignet droit','Poignet gauche','Main droite','Main gauche','Hanche droite','Hanche gauche','Genou droit','Genou gauche','Cheville droite','Cheville gauche','Pied droit','Pied gauche','Seins','Thyroïde','Reins','Vessie','Prostate','Utérus / ovaires'];
+const grpOf=n=>(specs.find(s=>s.name===n)||DEF_SPECS.find(s=>s.name===n)||{}).g||'Autre';
+function specSel(v){const all=specs.map(s=>s.name);const by={};for(const n of all){const g=grpOf(n);(by[g]=by[g]||[]).push(n)}
+ return `<div class="f"><label for="x_spec">Spécialité ou examen</label><select id="x_spec" name="spec">${[...GRPS,...Object.keys(by).filter(g=>!GRPS.includes(g))].filter(g=>by[g]).map(g=>`<optgroup label="${esc(g)}">${by[g].map(n=>`<option value="${esc(n)}" ${n===v?'selected':''}>${esc(n)}</option>`).join('')}</optgroup>`).join('')}</select></div>`}
 const DEF_PEOPLE=[];
 const ME=()=>(typeof me!=='undefined'&&me)?me.name:'Moi';
-const CATS=['Généraliste','Dentiste','Ophtalmo / lunettes','Gynécologue','Pharmacie','Kiné','Pédiatre','Spécialiste','Laboratoire','Autre'];
+const CATS=['Généraliste','Dentiste','Ophtalmo / lunettes','Gynécologue','Pédiatre','Spécialiste','Kiné / ostéo','Imagerie (radio, IRM…)','Laboratoire','Pharmacie','Paramédical','Hôpital / urgences','Autre'];
 const KIND={rdv:'Rendez-vous',ordo:'Ordonnance',fact:'Facture',ana:'Résultats d\'analyse',carte:'Carte',trt:'Traitement',vac:'Vaccin',vue:'Lunettes / lentilles',fiche:'Fiche urgence',visite:'Visite et compte rendu',medecin:'Médecin'};
 /* Vaccins (calendrier des vaccinations 2026) : clé, nom, noms commerciaux courants */
 const VACS=[['dtcap','dTcaP (diphtérie, tétanos, polio, coqueluche)',['Repevax','Boostrixtetra']],['dtp','DTP sans coqueluche',['Revaxis']],['ror','ROR (rougeole, oreillons, rubéole)',['M-M-RvaxPro','Priorix']],['grippe','Grippe',['Vaxigrip Tetra','Influvac Tetra','Efluelda']],['covid','Covid-19',['Comirnaty']],['hepb','Hépatite B',['Engerix B','HBVaxpro']],['acwy','Méningocoques ACWY',['Nimenrix','MenQuadfi','Menveo']],['menb','Méningocoque B',['Bexsero','Trumenba']],['hpv','HPV (papillomavirus)',['Gardasil 9']],['pneumo','Pneumocoque',['Prevenar 20','Capvaxive']],['zona','Zona',['Shingrix']],['vrs','VRS (bronchiolite)',['Abrysvo','Arexvy','mResvia']],['autre','Autre',[]]];
@@ -493,7 +513,8 @@ let prevView='home';
 /* ---------- relances et alertes ---------- */
 function relances(w0){
  const t=today(),out=[],w=w0||cur,P=pOf(w),ty=P.type,sx=P.sex||'';
- for(const s of specs){if(!(s.m>0))continue;const fr=s.for||'adulte';if(fr!=='tous'&&fr!==ty)continue;const se=s.sexe||'tous';if(se!=='tous'&&se!==sx)continue;
+ const ag=P.birth?ageMonths(P.birth)/12:null;
+ for(const s of specs){if(!(s.m>0))continue;const fr=s.for||'adulte';if(fr!=='tous'&&fr!==ty)continue;const se=s.sexe||'tous';if(se!=='tous'&&se!==sx)continue;if(ag!=null&&((s.amin&&ag<s.amin)||(s.amax&&ag>=s.amax+1)))continue;
   const r=items.filter(i=>i.kind==='rdv'&&i.spec===s.name&&i.date&&(i.who||ME())===w).sort((a,b)=>a.date<b.date?1:-1);
   if(!r.length){out.push({w,s,state:'none'});continue}
   const last=r[0],due=addM(last.date,s.m),rem=addM(due,-s.lead);
@@ -545,7 +566,7 @@ const dbox=s=>{const d=pd(s);return d?`<div class="date"><b>${d.getDate()}</b><s
 const rest=f=>num(f.amount)-num(f.secu)-num(f.mut);
 const rowHTML=i=>{
  let t='',s=[],p='';const w=whoTag(i);
- if(i.kind==='rdv'){t=i.spec||'Rendez-vous';s=[i.time,i.title,i.lieu,w];p=i.date>=today()?'<span class="pill ok">À venir</span>':''}
+ if(i.kind==='rdv'){t=(i.spec||'Rendez-vous')+(i.zone?' · '+i.zone:'');s=[i.time,i.title,i.lieu,w];p=i.date>=today()?'<span class="pill ok">À venir</span>':''}
  if(i.kind==='ordo'){t=i.title||'Ordonnance';s=[i.cat,i.doc,w];const n=items.filter(f=>f.kind==='fact'&&f.link===i.id).length;p=`<span class="pill">Ordo.${n?' · '+n+' fact.':''}</span>`}
  if(i.kind==='fact'){t=i.title||'Facture';s=[eur(i.amount),i.cat,w];const rb=i.rb||'attente';p=rb==='attente'?'<span class="pill">En attente</span>':`<span class="pill ${rest(i)>0.009?'':'ok'}">Reste ${eur(rest(i))}</span>`}
  if(i.kind==='ana'){t=i.title||'Prise de sang';s=[i.lab,w];const o=(i.values||[]).filter(outR).length;p=i.ai?`<span class="pill ${o?'hot':'ok'}">${o?o+' hors norme':'Expliquée'}</span>`:'<span class="pill">À expliquer</span>'}
@@ -723,7 +744,7 @@ function openForm(kind,it={}){
  const isNew=!it.id;pending=(it.files||[]).slice();
  let h=`<h2>${isNew?'Ajouter':'Modifier'} : ${esc(KIND[kind])}</h2>${it._scan?'<p class="mut" style="margin-top:-6px">Pré-rempli par l’IA à partir du scan. Vérifie avant d\'enregistrer.</p>':''}<form id="frm">`;
  const specOpts=specs.map(s=>s.name);
- if(kind==='rdv')h+=sel('spec','Spécialité',it.spec||specOpts[0],specOpts)+`<div class="row2">${fld('date','Date',it.date||today(),'date','required')}${fld('time','Heure',it.time,'time')}</div>`+docFld('title','Praticien',it.title??(it.id?'':(lastDoc(it.spec||specOpts[0],it.who||cur)||{}).n),it.spec||specOpts[0],it.who||cur)+fld('lieu','Lieu',it.lieu??(it.id?'':(lastDoc(it.spec||specOpts[0],it.who||cur)||{}).l))+who(it.who)+area('notes','Notes',it.notes);
+ if(kind==='rdv')h+=specSel(it.spec||specOpts[0])+`<div class="f" id="zoneF" ${IMG.includes(it.spec)?'':'hidden'}><label for="x_zone">Partie du corps</label><input id="x_zone" name="zone" list="zoneL" value="${esc(it.zone||'')}" placeholder="ex. Genou gauche"><datalist id="zoneL">${ZONES.map(z=>`<option value="${esc(z)}">`).join('')}</datalist></div>`+`<div class="row2">${fld('date','Date',it.date||today(),'date','required')}${fld('time','Heure',it.time,'time')}</div>`+docFld('title','Praticien',it.title??(it.id?'':(lastDoc(it.spec||specOpts[0],it.who||cur)||{}).n),it.spec||specOpts[0],it.who||cur)+fld('lieu','Lieu',it.lieu??(it.id?'':(lastDoc(it.spec||specOpts[0],it.who||cur)||{}).l))+who(it.who)+area('notes','Notes, résultats, compte rendu',it.notes)+filesBox(true);
  if(kind==='ordo'&&(it._meds||[]).length)h+=`<div class="todo" style="margin-bottom:14px"><h3 style="font-size:18px;margin-bottom:4px">${it._meds.length} médicament${it._meds.length>1?'s':''} lu${it._meds.length>1?'s':''} sur l'ordonnance</h3><p class="mut" style="margin:0 0 6px">Coche ceux à suivre : un traitement sera créé pour chacun, avec ses dates. Vérifie la lecture, elle peut se tromper sur une écriture manuscrite.</p>${it._meds.map((m,k)=>`<label style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line);font-weight:400;color:var(--ink)"><input type="checkbox" name="mk_${k}" checked style="width:22px;height:22px;flex:none;margin-top:2px"><span><b>${esc(m.nom)}</b><br><span class="mut">${esc([m.posologie,m.duree_jours?m.duree_jours+' jours':m.si_besoin?'si besoin':'durée non précisée',m.renouvelable?'renouvelable '+m.renouvelable+' fois':''].filter(Boolean).join(' · '))}</span></span></label>`).join('')}</div>`;
  if(kind==='ordo')h+=fld('title','Objet (ex. lunettes, antibiotique)',it.title)+sel('cat','Catégorie',it.cat||CATS[0],CATS)+`<div class="row2">${fld('date','Date',it.date||today(),'date')}${fld('until','Valable jusqu\'au',it.until,'date')}</div>`+docFld('doc','Médecin',it.doc,'',it.who||cur)+who(it.who)+area('meds','Médicaments (un par ligne, avec la posologie)',it.meds,4)+area('notes','Notes',it.notes)+filesBox(true);
  if(kind==='fact'){const links=items.filter(i=>(i.kind==='rdv'||i.kind==='ordo')&&vis(i)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')).map(i=>[i.id,(i.kind==='rdv'?'RDV ':'Ordo. ')+(i.spec||i.title||'')+' – '+nice(i.date)]);
@@ -742,6 +763,7 @@ function openForm(kind,it={}){
  if(kind==='fiche')h+=`<input type="hidden" name="who" value="${esc(it.who)}">`+sel('blood','Groupe sanguin',it.blood||'',['','A+','A−','B+','B−','AB+','AB−','O+','O−'])+area('allergies','Allergies',it.allergies,2)+area('hist','Antécédents (opérations, maladies)',it.hist,2)+docFld('doc','Médecin traitant',it.doc||(mtOf(it.who)||{}).name,'Médecin généraliste',it.who)+fld('docTel','Téléphone',it.docTel||(mtOf(it.who)||{}).tel,'tel')+area('contacts','Personnes à prévenir (nom et téléphone)',it.contacts,2)+area('notes','Notes',it.notes,2);
  h+=`<div class="acts"><button class="pri" type="submit">Enregistrer</button><button type="button" id="cnl">Annuler</button>${isNew||kind==='fiche'?'':'<button type="button" id="del" style="margin-left:auto;color:var(--acc)">Supprimer</button>'}</div><p class="mut" id="fmsg2"></p></form>`;
  open(h);
+ if(kind==='rdv'){const fz=$('#frm');fz.elements.spec.addEventListener('change',()=>{$('#zoneF').hidden=!IMG.includes(fz.elements.spec.value)})}
  if(kind==='rdv'&&!it.id){const fm=$('#frm'),pr=()=>{const d=lastDoc(fm.elements.spec.value,fm.elements.who.value);fm.elements.title.value=d?d.n:'';fm.elements.lieu.value=d?d.l:'';const N=docNames(fm.elements.spec.value,fm.elements.who.value);const s=fm.querySelector('.sugg[data-for=x_title]');if(s)s.innerHTML=N.slice(0,6).map(n=>`<button type="button" class="chip" data-fill="${esc(n)}">${esc(n)}</button>`).join('')};fm.elements.spec.addEventListener('change',pr);fm.elements.who.addEventListener('change',pr)}
  bindFiles(kind);
  $('#cnl').onclick=close;
@@ -768,7 +790,7 @@ function openView(id){
   open(`<h2>${esc(i.name)}</h2><dl class="det">${[['Spécialité',i.spec],['Médecin traitant de',(i.mt||[]).join(', ')],['Adresse',i.addr],['Notes',i.notes]].filter(x=>x[1]).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}${i.tel?`<dt>Téléphone</dt><dd><a href="tel:${esc(String(i.tel).replace(/\s/g,''))}">${esc(i.tel)}</a></dd>`:''}${/^https:\/\//.test(i.web||'')?`<dt>Prise de RDV</dt><dd><a href="${esc(i.web)}" target="_blank" rel="noopener">Ouvrir</a></dd>`:''}</dl>${rv.length?`<h3 style="margin:10px 0 8px">Rendez-vous</h3><div class="list">${rv.slice(0,6).map(rowHTML).join('')}</div>`:''}<div class="acts"><button class="pri" id="edit">Modifier</button><button id="rdvM">+ RDV</button></div>`);
   $('#edit').onclick=()=>openForm('medecin',i);$('#rdvM').onclick=()=>openForm('rdv',{spec:specs.some(s=>s.name===i.spec)?i.spec:undefined,title:i.name,lieu:i.addr||'',who:cur});return}
  const rows=[];const add=(l,v)=>{if(v)rows.push(`<dt>${esc(l)}</dt><dd>${esc(v)}</dd>`)};
- add('Date',nice(i.date)+(i.time?' à '+i.time:''));add('Spécialité',i.spec);add('Catégorie',i.cat);add(i.kind==='rdv'?'Praticien':'Médecin',i.kind==='rdv'?i.title:i.doc);add('Lieu',i.lieu);add('Laboratoire',i.lab);add('Posologie',i.poso);add('Fin',nice(i.end));add('Rappel',nice(i.next));add('Lot / lieu',i.lot);add('Numéro',i.num);add('Contact',i.tel);add('Valable jusqu\'au',nice(i.until));add('Pour',i.who);
+ add('Date',nice(i.date)+(i.time?' à '+i.time:''));add('Spécialité',i.spec);add('Partie du corps',i.zone);add('Catégorie',i.cat);add(i.kind==='rdv'?'Praticien':'Médecin',i.kind==='rdv'?i.title:i.doc);add('Lieu',i.lieu);add('Laboratoire',i.lab);add('Posologie',i.poso);add('Fin',nice(i.end));add('Rappel',nice(i.next));add('Lot / lieu',i.lot);add('Numéro',i.num);add('Contact',i.tel);add('Valable jusqu\'au',nice(i.until));add('Pour',i.who);
  if(i.kind==='fact'){add('Montant',eur(i.amount));add('Remboursement',{attente:'En attente',recu:'Reçu',aucun:'Aucun'}[i.rb||'attente']);add('Remboursé Sécu',eur(i.secu));add('Remboursé mutuelle',eur(i.mut));add('Reste à charge',eur(rest(i)))}
  const l=items.find(x=>x.id===i.link);if(l)add('Liée à',(l.spec||l.title||l.cat)+' – '+nice(l.date));
  add('Lentilles',i.lens);add('Notes',i.notes);
@@ -912,7 +934,7 @@ async function makePdf(w){
 let eP=[],eS=[];
 const inp='min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;background:var(--bg);width:100%';
 function renderSet(){$('#depIn').value=famDep;eP=people.map(x=>({...x}));eS=specs.map(x=>({...x}));drawSet()}
-function drawSet(){
+function drawSet(){eS.sort((a,b)=>(b.m>0)-(a.m>0)||GRPS.indexOf(a.g||'Autre')-GRPS.indexOf(b.g||'Autre'));
  if(!$('#docAll'))document.body.insertAdjacentHTML('beforeend','<datalist id="docAll"></datalist>');$('#docAll').innerHTML=docNames('Médecin généraliste').map(n=>`<option value="${esc(n)}">`).join('');
  $('#pplL').innerHTML=eP.map((p,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto;align-items:end"><div style="display:grid;gap:8px"><input aria-label="Nom" data-pk="${k}" data-f="name" value="${esc(p.name)}" style="${inp}"><div class="row3"><select data-pk="${k}" data-f="type" style="${inp}"><option value="adulte" ${p.type!=='enfant'?'selected':''}>Adulte</option><option value="enfant" ${p.type==='enfant'?'selected':''}>Enfant</option></select><select data-pk="${k}" data-f="sex" style="${inp}"><option value="H" ${p.sex!=='F'?'selected':''}>Homme / garçon</option><option value="F" ${p.sex==='F'?'selected':''}>Femme / fille</option></select><input type="date" aria-label="Date de naissance" data-pk="${k}" data-f="birth" value="${esc(p.birth||'')}" style="${inp}"></div><label class="mut" style="display:grid;gap:4px">Médecin traitant<input data-pk="${k}" data-f="mtName" list="docAll" value="${esc(p.mtName??((mtOf(p.name)||{}).name||''))}" placeholder="Nom du médecin" style="${inp}"></label><label class="mut" style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-pk="${k}" data-f="shared" ${p.shared?'checked':''} style="width:22px;height:22px"> Visible par toute la famille</label></div><button data-px="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
  $('#setL').innerHTML=eS.map((s,k)=>`<div class="item" style="grid-template-columns:minmax(0,1fr) auto"><div style="display:grid;gap:8px"><input aria-label="Spécialité" data-sk="${k}" data-f="name" value="${esc(s.name)}" style="${inp}"><div class="row3"><label class="mut">Tous les (mois)<input type="number" min="0" data-sk="${k}" data-f="m" value="${esc(s.m)}" style="${inp}"></label><label class="mut">Relance (mois avant)<input type="number" min="0" data-sk="${k}" data-f="lead" value="${esc(s.lead)}" style="${inp}"></label><label class="mut">Pour<select data-sk="${k}" data-f="for" style="${inp}">${[['tous','Tous'],['adulte','Adultes'],['enfant','Enfants']].map(([v,l])=>`<option value="${v}" ${(s.for||'adulte')===v?'selected':''}>${l}</option>`).join('')}</select><select data-sk="${k}" data-f="sexe" style="${inp};margin-top:4px">${[['tous','Les deux'],['F','Femmes'],['H','Hommes']].map(([v,l])=>`<option value="${v}" ${(s.sexe||'tous')===v?'selected':''}>${l}</option>`).join('')}</select></label></div></div><button data-sx="${k}" aria-label="Retirer" style="border:0">✕</button></div>`).join('');
@@ -952,7 +974,7 @@ async function load(){
   for(const v of r.items){if(v.id==='settings'){if(v._loc==='shared')st=v;else stp=v;continue}(v._loc==='shared'?sh:arr).push(v)}
   st=st||stp;
   people=(st&&(st.people||[]).length)?st.people.map(x=>({...x})):defPeople();
-  if(st&&(st.specs||[]).length)specs=st.specs.map(x=>({...x}));
+  if(st&&(st.specs||[]).length){specs=st.specs.map(x=>({...x}));for(const d of DEF_SPECS){const s=specs.find(x=>x.name===d.name);if(!s)specs.push({...d});else{if(!s.g)s.g=d.g;if(s.amin==null)s.amin=d.amin;if(s.amax==null)s.amax=d.amax}}}
   if(st&&st.dep)famDep=st.dep;
   priv=arr;shar=sh;loaded=true;
   if(!people.some(x=>x.name===me.name)){people.unshift({name:me.name,type:'adulte',shared:true});if(st)saveSettings(people,specs)}
