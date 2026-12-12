@@ -125,7 +125,8 @@ h3.sec{font-size:19px;margin:22px 0 10px}
 </section>
 
 <section data-v="rdv">
-  <div class="bar"><h2>Rendez-vous</h2><button class="pri" data-add="rdv">+ Ajouter</button></div>
+  <div class="bar"><h2>Rendez-vous</h2><div style="display:flex;gap:8px"><button class="pri" data-add="rdv">+ Ajouter</button><button id="impDoc">Importer de Doctolib</button></div></div>
+  <input type="file" id="impIn" accept="image/*" multiple hidden>
   <div class="chips" id="rdvF"></div>
   <div class="list" id="rdvL"></div>
 </section>
@@ -873,6 +874,32 @@ function mapScan(r,kind){const o={date:/^\d{4}-\d{2}-\d{2}$/.test(r.date||'')?r.
  if(MD.length){o.meds=MD.map(m=>m.nom+(m.posologie?' – '+m.posologie:'')+(m.duree_jours?' pendant '+m.duree_jours+' jours':'')+(m.si_besoin?' (si besoin)':'')).join('\n');o._meds=MD;if(kind==='trt'){o.title=MD[0].nom;o.poso=MD[0].posologie||''}}if(specs.some(s=>s.name===r.specialite))o.spec=r.specialite;
  if(r.od){o.odS=r.od.sphere||'';o.odC=r.od.cylindre||'';o.odA=r.od.axe||''}if(r.og){o.ogS=r.og.sphere||'';o.ogC=r.og.cylindre||'';o.ogA=r.og.axe||''}if(r.addition)o.add=r.addition;
  if(kind==='ana'&&!o.title)o.title='Prise de sang';return o}
+/* ---------- import de l'historique Doctolib par captures d'écran ---------- */
+const impIn=$('#impIn');
+$('#impDoc').onclick=()=>{open(`<h2>Importer de Doctolib</h2><p>Dans l'app Doctolib, ouvre <b>Mes rendez-vous</b>, puis l'onglet des rendez-vous <b>passés</b> (et à venir si tu veux). Fais des captures d'écran de la liste en descendant, puis choisis-les ici : tous les rendez-vous seront lus d'un coup.</p><p class="mut">Jusqu'à 12 captures à la fois. Tu vérifies la liste avant l'import.</p><div class="acts"><button class="pri" id="impGo">Choisir les captures</button><button id="impC">Annuler</button></div>`);$('#impGo').onclick=()=>impIn.click();$('#impC').onclick=close};
+impIn.onchange=async()=>{const fs=[...impIn.files].slice(0,12);impIn.value='';if(!fs.length)return;
+ open(`<h2>Lecture des captures</h2><p id="impMsg">Préparation…</p>`);
+ try{const imgs=[];for(const f of fs)imgs.push(await toDataURL(await shrink(f,1400,.8)));
+  const L=[];for(let k=0;k<imgs.length;k+=4){$('#impMsg').textContent=`L’IA lit les captures ${k+1} à ${Math.min(k+4,imgs.length)} sur ${imgs.length}…`;
+   const r=await askJSON(`Ces images sont des captures d'écran de l'historique de rendez-vous médicaux de l'application Doctolib (France). Relève chaque rendez-vous visible, sans en inventer ni en dupliquer. Réponds uniquement avec un objet JSON :
+{"rdv":[{"date":"AAAA-MM-JJ","heure":"HH:MM ou vide","praticien":"nom tel qu'affiché, ex. Dr Jean Martin","specialite":"spécialité affichée, ex. Médecin généraliste, Chirurgien-dentiste, Masseur-kinésithérapeute, Centre de radiologie","adresse":"adresse ou ville si affichée","motif":"motif de consultation si affiché","patient":"prénom du patient si affiché (rendez-vous pris pour un proche), sinon vide","annule":true si le rendez-vous est marqué annulé}]}
+Les dates sont en français (ex. « mardi 12 mars 2024 »). Si l'année n'apparaît pas, déduis-la de l'ordre chronologique de la liste.`,imgs.slice(k,k+4),'default');
+   for(const x of (r.rdv||[]))if(x&&/^\d{4}-\d{2}-\d{2}$/.test(x.date||'')&&!x.annule)L.push(x)}
+  const vus=new Set(),R2=[];for(const x of L){const k2=x.date+'|'+(x.praticien||'').toLowerCase();if(!vus.has(k2)){vus.add(k2);R2.push(x)}}
+  impReview(R2.sort((a,b)=>b.date.localeCompare(a.date)))}
+ catch(e){const m=$('#impMsg');if(m)m.textContent=errMsg(e)}};
+function specFrom(l){const m=mapSpec(String(l||''));if(specs.some(s=>s.name===m))return m;const t=String(l||'').toLowerCase();
+ const s=specs.find(s=>t.includes(s.name.toLowerCase().slice(0,6)));if(s)return s.name;
+ return /radio|imagerie/.test(t)?'Radiographie':/labo|biolog/.test(t)?'Prise de sang':/sage/.test(t)?'Sage-femme':/ostéo/.test(t)?'Ostéopathe':/kin/.test(t)?'Kinésithérapeute':'Autre'}
+function impReview(L){if(!L.length){open(`<h2>Aucun rendez-vous lu</h2><p>Les captures ne semblent pas contenir de liste de rendez-vous lisible. Essaie avec des captures plus nettes de l'écran « Mes rendez-vous ».</p><div class="acts"><button class="pri" id="impC2">Fermer</button></div>`);$('#impC2').onclick=close;return}
+ const P=persons(),pick=x=>{const n=String(x.patient||'').toLowerCase();return P.find(p=>n&&n.includes(p.toLowerCase()))||cur};
+ const dup=x=>items.some(i=>i.kind==='rdv'&&i.date===x.date&&sameName(i.title,x.praticien));
+ open(`<h2>${L.length} rendez-vous trouvés</h2><p class="mut" style="margin-top:-6px">Vérifie, choisis la personne concernée et décoche ce que tu ne veux pas importer.</p><form id="impF">${L.map((x,k)=>`<div style="border-top:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px"><input type="checkbox" name="ok_${k}" ${dup(x)?'':'checked'} style="width:22px;height:22px;margin-top:4px"><div><b>${esc(nice(x.date))}${x.heure?' à '+esc(x.heure):''} · ${esc(specFrom(x.specialite))}</b><div class="mut">${esc([x.praticien,x.adresse,x.motif].filter(Boolean).join(' · '))}${dup(x)?' · déjà dans l\'appli':''}</div><select name="who_${k}" style="margin-top:6px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:0 8px;font-size:16px;background:var(--bg)">${P.map(n=>`<option ${n===pick(x)?'selected':''}>${esc(n)}</option>`).join('')}</select></div></div>`).join('')}<div class="acts"><button class="pri">Importer</button><button type="button" id="impC3">Annuler</button></div></form>`);
+ $('#impC3').onclick=close;
+ $('#impF').onsubmit=async e=>{e.preventDefault();const f=e.target.elements;let n=0;$('#impF .pri').disabled=true;
+  for(let k=0;k<L.length;k++){if(!f['ok_'+k].checked)continue;const x=L[k],w=f['who_'+k].value,sp=specFrom(x.specialite);
+   if(await save({id:uid(),kind:'rdv',spec:sp,date:x.date,time:x.heure||'',title:x.praticien||'',lieu:x.adresse||'',notes:[x.motif,'Importé de Doctolib'].filter(Boolean).join(' · '),who:w,created:Date.now()})){n++;if(x.praticien&&!medOf(x.praticien))await save({id:uid(),kind:'medecin',name:x.praticien,spec:sp,addr:x.adresse||'',created:Date.now()})}}
+  close();toast(n?n+' rendez-vous importé'+(n>1?'s':''):'Rien n\'a été importé',!n)}}
 const scanIn=$('#scanIn');let scanMode='';
 $('#scanBtn').onclick=()=>{scanMode='';scanIn.click()};
 scanIn.onchange=async()=>{const f=scanIn.files[0];scanIn.value='';if(!f)return;
