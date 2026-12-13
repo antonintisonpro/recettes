@@ -1,5 +1,5 @@
 // Service worker : l'appli s'ouvre et fonctionne sans réseau (en magasin).
-const VERSION = "recettes-v53";
+const VERSION = "recettes-v54";
 const COQUILLE = [
   "./", "./index.html", "./app.js?v=39", "./style.css?v=30", "./config.js?v=8",
   "./data/recettes.json", "./data/nutrition.json", "./manifest.json",
@@ -12,7 +12,7 @@ self.addEventListener("install", (e) => {
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k))))
+    caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith("recettes-") && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -24,6 +24,8 @@ self.addEventListener("fetch", (e) => {
 
   // L'appli « Ma santé » (dossier sante/) a son propre service worker.
   if (url.pathname.includes("/sante/")) return;
+  // Idem pour « Les journées de Marceau » (dossier marceau/).
+  if (url.pathname.includes("/marceau/")) return;
 
   // Le relais (données partagées, IA) : jamais en cache, l'appli gère le hors-ligne.
   if (url.hostname.endsWith("workers.dev")) return;
