@@ -53,7 +53,7 @@ header{padding:calc(16px + env(safe-area-inset-top)) 0 6px}
 </style>
 <header><div class="wrap">
   <div class="top"><div><small id="today"></small><h1 id="hello">Marceau</h1></div>
-  <button class="gear" data-a="settings" aria-label="Réglages"><svg class="ln" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg></button></div>
+  <button class="gear" data-a="settings" aria-label="Paramètres"><svg class="ln" width="22" height="22" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   <p class="agel" id="age"></p>
   <div class="tl" id="tl"></div>
 </div></header>
@@ -94,7 +94,7 @@ main{padding-top:8px}
 <section class="view" id="v-jour">
   <p class="label">L'activité du jour</p>
   <div id="hero"></div>
-  <p class="label">Deux idées en plus, si vous avez le temps</p>
+  <p class="label" id="minilabel">Deux idées en plus, si vous avez le temps</p>
   <div class="mini" id="mini"></div>
   <p class="label">Côté assiette</p>
   <div id="meal"></div>
@@ -223,21 +223,35 @@ nav button[aria-current=page] svg{color:var(--coral)}
 <nav><div id="nav"></div></nav>
 
 <style>
-.sheet{position:fixed;inset:0;background:rgba(18,20,36,.5);display:none;align-items:flex-end;justify-content:center;z-index:9}
-.sheet.on{display:flex}
-.sheet>div{background:var(--bg);width:100%;max-width:560px;border-radius:28px 28px 0 0;padding:22px 18px calc(22px + env(safe-area-inset-bottom))}
-.sheet label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
-.sheet input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:48px}
-.danger{color:var(--coral);font-weight:700;margin-top:16px;min-height:44px}
+.panel{position:fixed;inset:0;background:var(--bg);z-index:9;display:none;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.panel.on{display:block}
+.pbar{position:sticky;top:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 18px 12px;border-bottom:1px solid var(--line);z-index:1}
+.pbar h2{font-size:26px}
+.pbody{max-width:620px;margin:0 auto;padding:4px 18px calc(34px + env(safe-area-inset-bottom))}
+.pbody h3{font-size:16px;margin:26px 0 10px;color:var(--soft)}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:2px 16px}
+.lr{padding:13px 0;border-bottom:1px solid var(--line)}
+.lr:last-child{border:0}
+.lr>span{display:block;font-weight:700;font-size:15px;margin-bottom:8px}
+.lr.in2{display:flex;justify-content:space-between;align-items:center;gap:12px}.lr.in2>span{margin:0}
+.fld{width:100%;font:inherit;font-size:16px;padding:10px 14px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:46px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.aide{font-size:13px;color:var(--soft);margin:7px 0 0}
+.stp{display:flex;align-items:center;gap:10px}.stp button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);font-size:20px;line-height:1}.stp b{min-width:22px;text-align:center;font-size:18px}
+.chk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
+.chk label{display:flex;gap:9px;align-items:center;min-height:42px;font-size:15px}
+.chk input{width:20px;height:20px;accent-color:var(--coral);flex:none}
+textarea.fld{min-height:84px;font-size:13px;resize:vertical}
+.wide{width:100%;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-weight:700;font-size:14px;z-index:20;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+html.big{zoom:1.12}
 </style>
-<div class="sheet" id="sheet"><div>
-  <h2 style="font-size:24px">Réglages</h2>
-  <label for="fname">Prénom du bébé</label><input id="fname" autocomplete="off">
-  <label for="fbirth">Date de naissance</label><input id="fbirth" type="date">
-  <div class="acts"><button class="btn" data-a="close">Annuler</button><button class="btn main" data-a="saveset">Enregistrer</button></div>
-  <button class="danger" data-a="reset" id="resetbtn">Effacer l'historique</button>
-  <p class="sub" style="margin-top:6px;font-size:13px">Les données restent sur ce téléphone, dans ce navigateur.</p>
-</div></div>
+<div class="panel" id="panel" role="dialog" aria-label="Paramètres">
+  <div class="pbar"><h2>Paramètres</h2><button class="btn main" data-a="close" style="min-height:40px">OK</button></div>
+  <div class="pbody" id="pbody"></div>
+</div>
+<div class="toast" id="toast" role="status"></div>
 
 <script src="data.js?v=1"></script>
 <script>
@@ -275,7 +289,7 @@ const SAFE=['Toujours à côté de lui pendant les jeux au sol, le bain et les r
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='journees-bebe-v1';
-let S={name:'Marceau',birth:'2026-09-02',done:{},skip:{},mskip:{},tasted:{},fav:{}};
+let S={name:'Marceau',birth:'2026-09-02',done:{},skip:{},mskip:{},tasted:{},fav:{},who:'',extra:2,hide:[],stage:'auto',avoid:'',theme:'auto',big:false};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 for(const f in S.tasted)if(typeof S.tasted[f]==='string')S.tasted[f]={d:S.tasted[f],s:1};
 S.fav=S.fav||{};
@@ -291,6 +305,11 @@ const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 function age(){const b=parseD(S.birth),t=today();let m=(t.getFullYear()-b.getFullYear())*12+t.getMonth()-b.getMonth(),d=t.getDate()-b.getDate();if(d<0){m--;d+=new Date(t.getFullYear(),t.getMonth(),0).getDate()}return{m:Math.max(m,0),d:Math.max(d,0),neg:t<b}}
 const bandOf=m=>BANDS.find(b=>m>=b.a&&m<b.b)||BANDS[0];
 const stageOf=m=>m<4?null:STAGES.find(s=>m>=s.a&&m<s.b);
+const curStage=()=>S.stage&&S.stage!=='auto'?STAGES.find(s=>s.k===S.stage):stageOf(age().m);
+const pickActs=l=>{const f=l.filter(x=>!(S.hide||[]).includes(x.c));return f.length?f:l};
+const avoidT=()=>(S.avoid||'').split(',').map(x=>norm(x.trim())).filter(x=>x.length>1);
+const recOk=r=>{const t=avoidT();if(!t.length)return true;const h=norm(r.n+' '+r.ing.join(' '));return !t.some(x=>h.includes(x))};
+const VERSION='2.0';
 const svg=(k,w,sw)=>`<svg viewBox="0 0 48 48" width="${w||26}" height="${w||26}" class="ln" style="stroke-width:${sw||2.2}">${IC[k]}</svg>`;
 const tint=(c,p)=>`color-mix(in srgb,${c} ${p||15}%,var(--card))`;
 const heartBtn=(id,cls)=>`<button class="heart${S.fav[id]?' on':''} ${cls||''}" data-a="fav" data-id="${id}" aria-label="Favori" aria-pressed="${!!S.fav[id]}"><svg width="22" height="22" viewBox="0 0 24 24" class="ln" style="stroke-width:1.6">${IC.heart}</svg></button>`;
@@ -299,35 +318,36 @@ let view='jour',selBand=null,selCat='all',selStage=null,selType='all',qa='',qr='
 function head(){
   const a=age();
   $('#hello').textContent=S.name;document.title='Les journées de '+S.name;
-  $('#today').textContent=fmt(new Date(),{weekday:'long',day:'numeric',month:'long'});
+  $('#today').textContent=(S.who?'Bonjour '+S.who+' · ':'')+fmt(new Date(),{weekday:'long',day:'numeric',month:'long'});
   $('#age').innerHTML=a.neg?'Pas encore né':`<b>${a.m>=24?Math.floor(a.m/12)+' ans et '+(a.m%12)+' mois':a.m+' mois'}</b>${a.m<24?' et '+a.d+' jour'+(a.d>1?'s':''):''}`;
   const cur=bandOf(a.m).k;
   $('#tl').innerHTML=BANDS.map((b,i)=>`<div class="${b.k===cur?'on':''}"><span style="background:${BCOL[i]}"></span>${b.l}</div>`).join('');
 }
 const isDone=(k,id)=>(S.done[k]||[]).includes(id);
 function jour(){
-  const a=age(),k=keyOf(today()),list=ACTS[bandOf(a.m).k],dn=dayNum(today()),off=dn+(S.skip[k]||0);
+  const a=age(),k=keyOf(today()),list=pickActs(ACTS[bandOf(a.m).k]),dn=dayNum(today()),off=dn+(S.skip[k]||0);
   const act=list[off%list.length],c=CAT[act.c],d=isDone(k,act.id);
   $('#hero').innerHTML=`<div class="hero" style="background:${tint(c.c,16)}"><div class="big" style="color:${c.c}">${svg(act.c,120,1.3)}</div>
   <span class="tag"><i style="width:8px;height:8px;border-radius:50%;background:${c.c};display:inline-block"></i>${c.l}</span><span class="tag">${esc(act.du)}</span>
   <h2>${esc(act.t)}</h2><p class="mat"><b>Matériel :</b> ${esc(act.ma)}</p><p class="how">${esc(act.how)}</p><p class="why">${esc(act.why)}</p>
-  <div class="acts"><button class="btn ${d?'ok':'main'}" data-a="done" data-id="${act.id}">${d?'Fait aujourd\'hui ✓':'C\'est fait !'}</button><button class="btn" data-a="next">Une autre idée</button>${heartBtn(act.id)}</div></div>`;
-  const m1=list[(off+7)%list.length],m2=list[(off+13)%list.length];
-  $('#mini').innerHTML=[m1,m2].map(x=>`<button data-a="open" data-id="${x.id}"><span class="ico" style="background:${tint(CAT[x.c].c,18)};color:${CAT[x.c].c};width:38px;height:38px;border-radius:13px">${svg(x.c,22,2.4)}</span><b>${esc(x.t)}</b><small>${CAT[x.c].l} · ${esc(x.du)}</small></button>`).join('');
+  <div class="acts"><button class="btn ${d?'ok':'main'}" data-a="done" data-id="${act.id}">${d?'Fait aujourd\'hui ✓':'C\'est fait !'}</button><button class="btn" data-a="next">Autre idée</button>${heartBtn(act.id)}</div></div>`;
+  const nx=Math.min(S.extra??2,list.length-1),seen=new Set([act.id]),ms=[];for(const o of [7,13,19,23,29,3,11]){if(ms.length>=nx)break;const x=list[(off+o)%list.length];if(!seen.has(x.id)){seen.add(x.id);ms.push(x)}}
+  $('#minilabel').style.display=$('#mini').style.display=ms.length?'':'none';$('#minilabel').textContent=ms.length===1?'Une idée en plus, si vous avez le temps':(ms.length===2?'Deux':ms.length===3?'Trois':'Quatre')+' idées en plus, si vous avez le temps';
+  $('#mini').innerHTML=ms.map(x=>`<button data-a="open" data-id="${x.id}"><span class="ico" style="background:${tint(CAT[x.c].c,18)};color:${CAT[x.c].c};width:38px;height:38px;border-radius:13px">${svg(x.c,22,2.4)}</span><b>${esc(x.t)}</b><small>${CAT[x.c].l} · ${esc(x.du)}</small></button>`).join('');
   $('#tip').textContent=D.TIPS[dn%D.TIPS.length];
   let st=0,dd=today();if(!(S.done[keyOf(dd)]||[]).length)dd.setDate(dd.getDate()-1);
   while((S.done[keyOf(dd)]||[]).length){st++;dd.setDate(dd.getDate()-1)}
   const mon=today();mon.setDate(mon.getDate()-((mon.getDay()+6)%7));let wk=0,cells='';
   for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const n=(S.done[keyOf(x)]||[]).length;wk+=n;cells+=`<i class="${n?'y':''}${keyOf(x)===k?' t':''}">${'LMMJVSD'[i]}</i>`}
   $('#st1').textContent=st;$('#st2').textContent=wk;$('#week').innerHTML=cells;
-  const sg=stageOf(a.m),b=parseD(S.birth);
+  const sg=curStage(),b=parseD(S.birth);
   if(!sg){
     const f=addM(b,4),l=addM(b,6),left=Math.max(0,Math.ceil((f-today())/864e5));
     $('#meal').innerHTML=`<div class="card" style="padding:18px;background:${tint('var(--sky)',10)}"><div style="display:flex;gap:12px;align-items:center"><span class="ico" style="background:var(--card);color:var(--sky)">${svg('milk',28,2)}</span><div><h3 style="font-size:19px">Lait uniquement pour l'instant</h3><small>Encore ${left} jour${left>1?'s':''} avant ses 4 mois</small></div></div>
     <p style="margin:12px 0">Les premières cuillères pourront commencer entre le <b>${fmt(f)}</b> et le <b>${fmt(l)}</b>, avec l'accord du pédiatre. Une bonne question pour le prochain rendez-vous.</p>
     <button class="btn" style="width:100%" data-a="peek">Découvrir les premières purées</button></div>`;
   }else{
-    const r=RECS[sg.k],o=dn+(S.mskip[k]||0);
+    const r0=RECS[sg.k].filter(recOk),r=r0.length?r0:RECS[sg.k],o=dn+(S.mskip[k]||0);
     const mains=r.filter(x=>['pu','pl','so'].includes(x.ty)),sw=r.filter(x=>['go','de','pd'].includes(x.ty));
     const pick=[['Repas',mains[o%mains.length]],['Goûter ou dessert',sw.length?sw[o%sw.length]:null]].filter(x=>x[1]);
     $('#meal').innerHTML=pick.map(([lb,rc])=>recCard(rc,lb)).join('')+`<button class="btn" style="width:100%" data-a="mnext">Autres idées de repas</button>`;
@@ -349,7 +369,7 @@ function eveil(){
   if(openId){const el=document.getElementById('c-'+openId);openId=null;if(el)setTimeout(()=>el.scrollIntoView({block:'center'}),30)}
 }
 function repas(){
-  const cur=stageOf(age().m),sk=selStage||(cur?cur.k:'d1'),sg=STAGES.find(s=>s.k===sk);
+  const cur=curStage(),sk=selStage||(cur?cur.k:'d1'),sg=STAGES.find(s=>s.k===sk);
   $('#stages').innerHTML=STAGES.map(s=>`<button class="chip" data-a="stage" data-k="${s.k}" aria-pressed="${s.k===sk}">${s.l}</button>`).join('');
   $('#types').innerHTML=`<button class="chip" data-a="type" data-k="all" aria-pressed="${selType==='all'}">Tout</button><button class="chip" data-a="type" data-k="fav" aria-pressed="${selType==='fav'}" style="color:${selType==='fav'?'':'var(--coral)'}">♥ Favoris</button>`+Object.keys(TY).map(t=>`<button class="chip" data-a="type" data-k="${t}" aria-pressed="${selType===t}"><i style="background:${TY[t].c}"></i>${TY[t].l}</button>`).join('');
   let pre='';
@@ -357,8 +377,8 @@ function repas(){
   $('#stagebox').innerHTML=selType==='fav'?'':pre+`<div class="stage"><h3>${esc(sg.t)}</h3><ul>${sg.pts.map(p=>`<li>${esc(p)}</li>`).join('')}</ul></div>`;
   const q=norm(qr.trim());
   const src=selType==='fav'?Object.values(RECS).flat():RECS[sk];
-  const l=src.filter(r=>(selType==='all'||selType==='fav'||r.ty===selType)&&(selType!=='fav'||S.fav[r.id])&&(!q||norm(r.n+' '+r.ing.join(' ')).includes(q)));
-  $('#rcount').textContent=l.length+' recette'+(l.length>1?'s':'')+(selType==='fav'?' en favori':'');
+  const l=src.filter(recOk).filter(r=>(selType==='all'||selType==='fav'||r.ty===selType)&&(selType!=='fav'||S.fav[r.id])&&(!q||norm(r.n+' '+r.ing.join(' ')).includes(q)));
+  const hid=src.length-src.filter(recOk).length;$('#rcount').textContent=l.length+' recette'+(l.length>1?'s':'')+(selType==='fav'?' en favori':'')+(hid?' · '+hid+' masquée'+(hid>1?'s':'')+' (aliments écartés)':'');
   $('#rlist').innerHTML=l.length?l.map(r=>recCard(r)).join(''):`<p class="empty">${selType==='fav'?'Touche le cœur d\'une recette pour la retrouver ici.':'Aucune recette ne correspond.'}</p>`;
   $('#rules').innerHTML=RULES.map((r,i)=>`<div><b>${i+1}</b><span>${esc(r)}</span></div>`).join('');
 }
@@ -398,15 +418,54 @@ document.addEventListener('click',e=>{
   else if(a==='stage'){selStage=t.dataset.k;if(selType==='fav')selType='all';render()}
   else if(a==='type'){selType=t.dataset.k;render()}
   else if(a==='food'){const f=t.dataset.f,v=S.tasted[f];if(!v)S.tasted[f]={d:k,s:1};else if(v.s<3)v.s++;else delete S.tasted[f];save();render()}
-  else if(a==='settings'){$('#fname').value=S.name;$('#fbirth').value=S.birth;const r=$('#resetbtn');r.textContent='Effacer l\'historique';r.dataset.a='reset';$('#sheet').classList.add('on')}
-  else if(a==='close')$('#sheet').classList.remove('on');
-  else if(a==='saveset'){const n=$('#fname').value.trim(),b=$('#fbirth').value;if(n)S.name=n;if(/^\d{4}-\d{2}-\d{2}$/.test(b))S.birth=b;selBand=null;selStage=null;save();$('#sheet').classList.remove('on');render()}
+  else if(a==='settings'){params();$('#panel').classList.add('on');$('#panel').scrollTop=0}
+  else if(a==='close'){$('#panel').classList.remove('on');render()}
+  else if(a==='p-who'){S.who=t.dataset.k;save();params();toast('Profil enregistré')}
+  else if(a==='p-extra'){S.extra=Math.max(0,Math.min(4,(S.extra??2)+ +t.dataset.k));save();params()}
+  else if(a==='p-stage'){S.stage=t.dataset.k;selStage=null;save();params();toast('Étape enregistrée')}
+  else if(a==='p-theme'){S.theme=t.dataset.k;save();applyUI();params()}
+  else if(a==='p-size'){S.big=t.dataset.k==='1';save();applyUI();params()}
+  else if(a==='p-export'){const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));$('#p-code').value=code;$('#p-code').style.display='';try{navigator.clipboard.writeText(code).then(()=>toast('Sauvegarde copiée'),()=>toast('Copie le code ci-dessous'))}catch(e){toast('Copie le code ci-dessous')}}
+  else if(a==='p-import'){try{const o=JSON.parse(decodeURIComponent(escape(atob($('#p-in').value.trim()))));if(!o||typeof o!=='object'||!o.birth)throw 0;S=Object.assign(S,o);save();applyUI();params();toast('Sauvegarde importée')}catch(e){toast('Code de sauvegarde invalide')}}
+  else if(a==='p-update'){t.textContent='Recherche…';(async()=>{try{const r=await navigator.serviceWorker?.getRegistration();if(r)await r.update();const c=await caches.keys();await Promise.all(c.filter(x=>x.startsWith('marceau-')).map(x=>caches.delete(x)))}catch(e){}location.reload()})()}
   else if(a==='reset'){t.textContent='Toucher encore pour tout effacer';t.dataset.a='reset2'}
-  else if(a==='reset2'){S.done={};S.tasted={};S.skip={};S.mskip={};S.fav={};save();$('#sheet').classList.remove('on');render()}
+  else if(a==='reset2'){S.done={};S.tasted={};S.skip={};S.mskip={};S.fav={};save();params();toast('Historique effacé')}
 });
 $('#qa').addEventListener('input',e=>{qa=e.target.value;eveil()});
 $('#qr').addEventListener('input',e=>{qr=e.target.value;repas()});
-$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')e.target.classList.remove('on')});
+$('#pbody').addEventListener('change',e=>{const t=e.target;
+  if(t.id==='p-name'){const v=t.value.trim();if(v){S.name=v;save();head();toast('Prénom enregistré')}}
+  else if(t.id==='p-birth'){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){S.birth=t.value;selBand=null;selStage=null;save();head();params();toast('Date enregistrée')}}
+  else if(t.id==='p-avoid'){S.avoid=t.value;save();params();toast('Préférence enregistrée')}
+  else if(t.name==='p-cat'){S.hide=[...document.querySelectorAll('[name=p-cat]')].filter(x=>!x.checked).map(x=>x.value);save()}
+});
+let tT;function toast(m){const el=$('#toast');el.textContent=m;el.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>el.classList.remove('on'),1800)}
+function applyUI(){const r=document.documentElement;if(S.theme==='light'||S.theme==='dark')r.dataset.theme=S.theme;else delete r.dataset.theme;r.classList.toggle('big',!!S.big)}
+function params(){
+  const a=age(),auto=stageOf(a.m),ch=(act,k,on,l)=>`<button class="chip" data-a="${act}" data-k="${k}" aria-pressed="${on}">${l}</button>`;
+  const nA=Object.values(ACTS).flat().length,nR=Object.values(RECS).flat().length,nT=Object.keys(S.tasted).length,nF=Object.keys(S.fav).length,nH=Object.values(RECS).flat().filter(r=>!recOk(r)).length;
+  $('#pbody').innerHTML=`<h3>Profil</h3><div class="grp">
+  <div class="lr"><span>Je suis</span><div class="chips">${['Léa','Antonin'].map(x=>ch('p-who',x,S.who===x,x)).join('')}</div><p class="aide">Pour te dire bonjour en haut de l'écran.</p></div>
+  <div class="lr"><span>Prénom du bébé</span><input class="fld" id="p-name" value="${esc(S.name)}" autocomplete="off"></div>
+  <div class="lr"><span>Date de naissance</span><input class="fld" id="p-birth" type="date" value="${esc(S.birth)}"><p class="aide">L'âge, les activités et les repas se calculent à partir de cette date.</p></div></div>
+  <h3>Écran du jour</h3><div class="grp">
+  <div class="lr in2"><span>Idées en plus</span><div class="stp"><button data-a="p-extra" data-k="-1" aria-label="Moins">−</button><b>${S.extra??2}</b><button data-a="p-extra" data-k="1" aria-label="Plus">+</button></div></div>
+  <div class="lr"><span>Types d'activités proposés</span><div class="chk">${Object.keys(CAT).map(c=>`<label><input type="checkbox" name="p-cat" value="${c}" ${(S.hide||[]).includes(c)?'':'checked'}>${CAT[c].l}</label>`).join('')}</div><p class="aide">Décoche ce que vous ne voulez pas voir dans l'activité du jour. L'onglet Éveil montre toujours tout.</p></div></div>
+  <h3>Repas</h3><div class="grp">
+  <div class="lr"><span>Étape de diversification</span><div class="chips">${ch('p-stage','auto',!S.stage||S.stage==='auto','Automatique')}${STAGES.map(st=>ch('p-stage',st.k,S.stage===st.k,st.l)).join('')}</div><p class="aide">${!S.stage||S.stage==='auto'?(auto?'Selon son âge : '+auto.l+'.':'Selon son âge : lait uniquement pour l\'instant.'):'Étape choisie à la main, par exemple sur conseil du pédiatre.'}</p></div>
+  <div class="lr"><span>Aliments à écarter</span><input class="fld" id="p-avoid" value="${esc(S.avoid||'')}" placeholder="ex. kiwi, poisson"><p class="aide">Séparés par des virgules. Les recettes qui en contiennent sont masquées${nH?' ('+nH+' en ce moment)':''}. Pour une allergie, suis l'avis du médecin.</p></div></div>
+  <h3>Affichage</h3><div class="grp">
+  <div class="lr"><span>Thème</span><div class="chips">${[['auto','Automatique'],['light','Clair'],['dark','Sombre']].map(([k,l])=>ch('p-theme',k,(S.theme||'auto')===k,l)).join('')}</div></div>
+  <div class="lr"><span>Taille du texte</span><div class="chips">${ch('p-size','0',!S.big,'Normale')}${ch('p-size','1',!!S.big,'Grande')}</div></div></div>
+  <h3>Sauvegarde</h3><div class="grp">
+  <div class="lr"><span>Changer de téléphone</span><p class="aide" style="margin:0 0 8px">Les coches, favoris et aliments goûtés restent sur ce téléphone. Copie ta sauvegarde, envoie-la par message, puis colle-la sur l'autre téléphone.</p>
+  <button class="btn wide" data-a="p-export">Copier ma sauvegarde</button><textarea class="fld" id="p-code" readonly style="display:none;margin-top:8px"></textarea>
+  <textarea class="fld" id="p-in" placeholder="Colle ici une sauvegarde" style="margin-top:10px"></textarea><button class="btn wide" data-a="p-import">Importer</button></div></div>
+  <h3>Appli</h3><div class="grp">
+  <div class="lr"><button class="btn wide" data-a="p-update">Rechercher une mise à jour</button><button class="btn wide" data-a="reset" style="color:var(--coral)">Effacer l'historique</button>
+  <p class="aide">${nA} activités · ${nR} recettes · ${nT} aliment${nT>1?'s':''} goûté${nT>1?'s':''} · ${nF} favori${nF>1?'s':''} · version ${VERSION}</p></div></div>`;
+}
+applyUI();
 render();
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
