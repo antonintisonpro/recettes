@@ -1225,12 +1225,29 @@ $("#form-article").onsubmit = (e) => {
   const m = v.match(/^(\d+(?:[.,]\d+)?\s*(?:g|kg|ml|cl|l)?)\s+(.*)$/i);
   ops([{ table: "items", action: "upsert", row: { id: uid(), name: m ? m[2] : v, qty: m ? m[1] : "", rayon: rayonDe(v), done: 0, recipe: "", who: moi, ts: Date.now() } }]);
   $("#art-txt").value = "";
+  $("#art-txt").focus(); // le clavier reste ouvert pour enchaîner
+  pastille("#form-article", "✓ " + (m ? m[2] : v) + " ajouté");
 };
+// Pastille verte « ajouté » à côté du champ, sans fermer le clavier
+function pastille(form, txt) {
+  const f = $(form); if (!f) return;
+  let p = f.querySelector(".pastille");
+  if (!p) { p = document.createElement("span"); p.className = "pastille"; f.appendChild(p); }
+  p.textContent = txt.length > 34 ? txt.slice(0, 32) + "…" : txt;
+  p.classList.remove("on"); void p.offsetWidth; p.classList.add("on");
+  clearTimeout(p._t); p._t = setTimeout(() => p.classList.remove("on"), 1600);
+}
+// Toucher « Ajouter » ne doit pas retirer le focus du champ (sinon l'iPhone ferme le clavier)
+for (const sel of ["#form-article button", "#form-placard button"]) {
+  const b = $(sel); if (b) { b.addEventListener("pointerdown", (e) => e.preventDefault()); b.addEventListener("mousedown", (e) => e.preventDefault()); b.addEventListener("touchstart", (e) => { e.preventDefault(); b.closest("form").requestSubmit(); }, { passive: false }); }
+}
 $("#form-placard").onsubmit = (e) => {
   e.preventDefault();
   const v = $("#placard-txt").value.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean); if (!v.length) return;
   ops(v.map((name) => ({ table: "items", action: "upsert", row: { id: uid(), name, qty: "", rayon: "p", done: 0, recipe: "", who: moi, ts: Date.now() } })));
   $("#placard-txt").value = "";
+  $("#placard-txt").focus();
+  pastille("#form-placard", "✓ Ajouté au placard");
 };
 $("#placard-liste").onclick = (e) => { const d = e.target.closest("[data-del]"); if (d) ops([{ table: "items", action: "delete", id: d.dataset.del }]); };
 $("#vider").onclick = () => { if ((S.items || []).some((x) => x.done)) ops([{ table: "items", action: "clear_done" }]); };

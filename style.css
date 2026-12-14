@@ -382,3 +382,7 @@ img.reel{border-radius:12px;background:#fff;object-fit:cover}
 .jm-b button[data-lock].on{background:var(--basilic);color:#fff}
 .jm-b button:disabled{opacity:.35}
 .jm-ph{width:76px;height:76px;border-width:4px}.jm-b{gap:5px}.jm-b>button,.jm-n{padding:5px 9px}
+/* pastille verte « ajouté » */
+form.ajout{position:relative}
+.pastille{position:absolute;left:12px;top:-30px;background:var(--basilic);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap;z-index:4}
+.pastille.on{opacity:1;transform:none}
