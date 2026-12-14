@@ -386,3 +386,15 @@ img.reel{border-radius:12px;background:#fff;object-fit:cover}
 form.ajout{position:relative}
 .pastille{position:absolute;left:12px;top:-30px;background:var(--basilic);color:#fff;font-size:13px;font-weight:600;border-radius:999px;padding:4px 12px;opacity:0;transform:translateY(6px);transition:opacity .2s,transform .2s;pointer-events:none;white-space:nowrap;z-index:4}
 .pastille.on{opacity:1;transform:none}
+/* prix dans la liste de courses */
+.rayon h3{display:flex;justify-content:space-between;align-items:baseline}
+.rayon h3 .st{font-size:14px;font-weight:600;color:var(--ink)}
+.art .prix{flex:none;border:0;background:none;font-size:13px;font-weight:600;color:var(--ink);padding:4px 2px;white-space:nowrap}
+.art .prix.vide{color:var(--doux);font-weight:400;font-size:12px}
+.art .prix.perso{color:var(--basilic)}
+.art.fait .prix{opacity:.45;text-decoration:line-through}
+.total-courses{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;background:var(--carte);border:1px solid var(--ligne);border-radius:16px;padding:12px 14px;margin:10px 0}
+.total-courses div{display:flex;flex-direction:column}
+.total-courses span{font-size:12.5px;color:var(--doux)}
+.total-courses b{font-size:22px}
+.total-courses small{grid-column:1/-1;color:var(--doux);font-size:11.5px}

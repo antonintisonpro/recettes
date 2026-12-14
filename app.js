@@ -796,6 +796,49 @@ async function poserQuestion(q) {
 // ---------- Liste de courses ----------
 function parseQte(s) { const m = String(s || "").match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/); return m ? { q: parseFloat(m[1].replace(",", ".")), u: m[2] } : null; }
 const placard = () => (S.items || []).filter((x) => x.rayon === "p");
+// lignes techniques de la table items : placard ("p") et prix corrigés ("€"), jamais affichées dans la liste
+const horsListe = (x) => x.rayon === "p" || x.rayon === "€";
+
+// ---------- Prix (relevés Leclerc Drive, corrigeables) ----------
+let PRIX = { p: {} };
+fetch("data/prix.json?v=" + Date.now().toString().slice(0, 6)).then((r) => (r.ok ? r.json() : null)).then((d) => { if (d) { PRIX = d; rendreCourses(); } }).catch(() => {});
+const prixPerso = () => Object.fromEntries((S.items || []).filter((x) => x.rayon === "€").map((x) => { try { return [x.name, { ...JSON.parse(x.qty), id: x.id }]; } catch { return [x.name, null]; } }));
+// quantité d'un article de la liste → { g, n } (grammes et/ou nombre de pièces)
+function lireQte(nom, qty) {
+  const m = String(qty || "").replace(",", ".").match(/^([\d.]+)\s*([a-zA-Zé]*)/);
+  if (!m) return { n: 1 };
+  const q = parseFloat(m[1]), u = norm(m[2] || "");
+  if (u === "kg") return { g: q * 1000 }; if (u === "g") return { g: q };
+  if (u === "l") return { g: q * 1000 }; if (u === "cl") return { g: q * 10 }; if (u === "ml") return { g: q };
+  if (!u || u === "pc") return { n: q, g: grammes(nom, q, "pc") || null };
+  return { g: grammes(nom, q, u) || null, n: 1 };
+}
+function prixArticle(x) {
+  const k = cleIng(x.name), perso = prixPerso()[k], ref = perso || PRIX.p[k];
+  if (!ref) return null;
+  const q = lireQte(x.name, x.qty);
+  let e = null;
+  if (ref.kg && q.g) e = ref.kg * q.g / 1000;
+  else if (ref.pc && q.n) e = ref.pc * q.n;
+  else if (ref.e) e = ref.e * Math.max(1, Math.ceil(q.n || 1));
+  if (e == null) return null;
+  // on ne paie jamais moins qu'un petit conditionnement pour les produits de placard (épices, sauces…)
+  return { e: Math.max(e, 0.05), perso: !!perso, ref };
+}
+const euros = (v) => v.toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
+function corrigerPrix(id) {
+  const x = (S.items || []).find((y) => y.id === id); if (!x) return;
+  const p = prixArticle(x), k = cleIng(x.name);
+  const v = prompt(`Prix payé pour « ${x.name} »${x.qty ? " (" + x.qty + ")" : ""} en euros :`, p ? p.e.toFixed(2).replace(".", ",") : "");
+  if (v == null) return;
+  const e = parseFloat(String(v).replace(",", ".").replace(/[^\d.]/g, ""));
+  if (!(e > 0)) return toast("Prix non compris");
+  const q = lireQte(x.name, x.qty);
+  const val = q.g && !(q.n && !String(x.qty).match(/[a-z]/i)) ? { kg: +(e / q.g * 1000).toFixed(2) } : { pc: +(e / (q.n || 1)).toFixed(2) };
+  const old = prixPerso()[k];
+  ops([{ table: "items", action: "upsert", row: { id: old ? old.id : uid(), name: k, qty: JSON.stringify(val), rayon: "€", done: 0, recipe: "", who: moi, ts: Date.now() } }]);
+  toast("Prix retenu pour la prochaine fois");
+}
 function auPlacard(nom) {
   const n = norm(nom);
   return placard().some((p) => { const k = motsCles(p.name); return k.length && k.every((w) => n.includes(w)); });
@@ -809,7 +852,7 @@ function ajouterCourses(recettes, n) {
       if (!i.brut && auPlacard(i.nom)) { deja++; continue; }
       const entier = i.u && !["g", "ml", "cs", "cc"].includes(i.u);
       const qty = i.brut ? "" : fmtQte(entier || !i.u ? Math.ceil(i.qte) : i.qte, i.u);
-      const exist = items.find((x) => !x.done && x.rayon !== "p" && norm(x.name) === norm(i.nom));
+      const exist = items.find((x) => !x.done && !horsListe(x) && norm(x.name) === norm(i.nom));
       if (exist && !i.brut) {
         const a = parseQte(exist.qty), b = parseQte(qty);
         exist.qty = a && b && a.u === b.u ? fmtQte(arrondir(a.q + b.q, i.u), i.u) : [exist.qty, qty].filter(Boolean).join(" + ");
@@ -834,23 +877,30 @@ function rendrePlacard() {
 }
 function rendreCourses() {
   rendrePlacard();
-  const items = (S.items || []).filter((x) => x.rayon !== "p");
+  const items = (S.items || []).filter((x) => !horsListe(x));
   const reste = items.filter((x) => !x.done).length; // placard exclu
   $("#badge-courses").textContent = reste || "";
   const el = $("#courses");
   if (!items.length) { el.innerHTML = `<p class="vide">La liste est vide. Ouvre une recette, ou sélectionnes-en plusieurs, puis ajoute-les aux courses.</p>`; return; }
-  el.innerHTML = ORDRE_RAYONS.map((ry) => {
+  let total = 0, chiffres = 0, resteE = 0;
+  const html = ORDRE_RAYONS.map((ry) => {
     const l = items.filter((x) => (x.rayon || "x") === ry).sort((a, b) => a.done - b.done || norm(a.name).localeCompare(norm(b.name)));
     if (!l.length) return "";
-    return `<div class="rayon"><h3>${RAYONS[ry]}</h3>${l.map((x) => `
+    const px = Object.fromEntries(l.map((x) => [x.id, prixArticle(x)]));
+    const st = l.reduce((s, x) => s + (px[x.id] ? px[x.id].e : 0), 0);
+    l.forEach((x) => { if (px[x.id]) { total += px[x.id].e; chiffres++; if (!x.done) resteE += px[x.id].e; } });
+    return `<div class="rayon"><h3>${RAYONS[ry]}${st ? `<span class="st">${euros(st)}</span>` : ""}</h3>${l.map((x) => `
       <label class="art ${x.done ? "fait" : ""}">
         <input type="checkbox" data-id="${esc(x.id)}" ${x.done ? "checked" : ""}>
         ${imgIco(x.name, x.rayon, "ico-art")}
         <span class="nom">${esc(x.name)}${x.recipe ? `<br><span class="qui">${esc(x.recipe)}</span>` : ""}</span>
         <span class="qte">${esc(x.qty || "")}</span>
+        <button class="prix ${px[x.id] ? (px[x.id].perso ? "perso" : "") : "vide"}" data-prix="${esc(x.id)}">${px[x.id] ? "≈ " + euros(px[x.id].e) : "+ prix"}</button>
         <button class="suppr" data-del="${esc(x.id)}" aria-label="Supprimer">×</button>
       </label>`).join("")}</div>`;
   }).join("");
+  el.innerHTML = (chiffres ? `<div class="total-courses"><div><span>Total estimé</span><b>${euros(total)}</b></div><div><span>Reste à acheter</span><b>${euros(resteE)}</b></div>
+    <small>${chiffres}/${items.length} articles chiffrés · ${PRIX.magasin ? "prix " + esc(PRIX.magasin) + (PRIX.maj ? " du " + esc(PRIX.maj) : "") : "prix à compléter"} · touche un prix pour le corriger</small></div>` : "") + html;
 }
 const MOTS_RAYON = [
   [/pomme|poire|banane|citron|orange|tomate|salade|carotte|oignon|ail|courgette|poivron|champignon|poireau|patate|avocat|fruit|legume|herbe|persil|basilic|coriandre|echalote|chou|brocoli|epinard|concombre|fraise|aubergine/, "f"],
@@ -1204,11 +1254,13 @@ $("#fermer").onclick = fermerFiche;
 $("#fiche").onclick = (e) => { if (e.target.id === "fiche") fermerFiche(); };
 
 $("#courses").onclick = (e) => {
+  const pr = e.target.closest("[data-prix]");
+  if (pr) { e.preventDefault(); return corrigerPrix(pr.dataset.prix); }
   const del = e.target.closest("[data-del]");
   if (del) { e.preventDefault(); ops([{ table: "items", action: "delete", id: del.dataset.del }]); }
 };
 function toutCocher(v) {
-  const l = (S.items || []).filter((x) => x.rayon !== "p" && !!x.done !== v);
+  const l = (S.items || []).filter((x) => !horsListe(x) && !!x.done !== v);
   if (!l.length) return toast(v ? "Tout est déjà coché" : "Rien n'est coché");
   ops(l.map((x) => ({ table: "items", action: "upsert", row: { ...x, done: v ? 1 : 0 } })));
   toast(v ? `${l.length} articles cochés` : `${l.length} articles décochés`);
