@@ -170,7 +170,7 @@ export async function sante(req, env) {
     if (p === "/ics" && req.method === "GET") {
       let txt = "";
       try { txt = new TextDecoder().decode(deB64u(url.searchParams.get("d") || "")); } catch {}
-      if (!txt.startsWith("BEGIN:VCALENDAR") || txt.length > 12000 || /<|script/i.test(txt)) return json(req, { error: "Calendrier invalide" }, 400);
+      if (!txt.startsWith("BEGIN:VCALENDAR") || txt.length > 12000 || /[<>]/.test(txt)) return json(req, { error: "Calendrier invalide" }, 400);
       const nom = String(url.searchParams.get("n") || "rappel").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "rappel";
       return new Response(txt, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="${nom}.ics"`, "Cache-Control": "no-store" } });
     }
