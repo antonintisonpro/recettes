@@ -80,6 +80,20 @@ function derVersBrut(der) {
   const lire = () => { i++; const n = der[i++]; let v = der.slice(i, i + n); i += n; while (v.length > 32 && v[0] === 0) v = v.slice(1); const o = new Uint8Array(32); o.set(v, 32 - v.length); return o; };
   const r = lire(), s = lire(); const out = new Uint8Array(64); out.set(r); out.set(s, 32); return out;
 }
+const SECU = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox", "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY" };
+// N'accepte qu'un vrai calendrier : champs connus, pas de lien web ni de balise, taille limitée
+function icsValide(txt) {
+  if (typeof txt !== "string" || txt.length > 20000 || !txt.startsWith("BEGIN:VCALENDAR")) return false;
+  if (/[<>]|https?:|javascript:|data:|file:/i.test(txt) || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(txt)) return false;
+  const lignes = txt.split(/\r?\n/).filter(Boolean);
+  let ev = 0;
+  for (const l of lignes) {
+    if (l.length > 600) return false;
+    if (/^BEGIN:VEVENT$/.test(l)) ev++;
+    if (!/^(BEGIN|END):(VCALENDAR|VEVENT|VALARM)$/.test(l) && !/^(VERSION|PRODID|CALSCALE|METHOD|UID|DTSTAMP|DTSTART|DTEND|DURATION|RRULE|SUMMARY|DESCRIPTION|LOCATION|TRIGGER|ACTION)[;:]/.test(l)) return false;
+  }
+  return ev >= 1 && ev <= 20 && lignes[lignes.length - 1] === "END:VCALENDAR";
+}
 const bumpRev = (env) => env.SANTE.prepare("UPDATE rev SET v=v+1 WHERE k='rev'").run();
 
 const nomOk = (n) => typeof n === "string" && n.trim().length >= 2 && n.trim().length <= 30;
@@ -166,13 +180,12 @@ export async function sante(req, env) {
       return json(req, { ok: true, token: await session(env, u.id), me: { id: u.id, name: u.name } });
     }
 
-    // Fichier calendrier (.ics) servi en https pour que l'iPhone propose « Ajouter au calendrier »
-    if (p === "/ics" && req.method === "GET") {
-      let txt = "";
-      try { txt = new TextDecoder().decode(deB64u(url.searchParams.get("d") || "")); } catch {}
-      if (!txt.startsWith("BEGIN:VCALENDAR") || txt.length > 12000 || /[<>]/.test(txt)) return json(req, { error: "Calendrier invalide" }, 400);
-      const nom = String(url.searchParams.get("n") || "rappel").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "rappel";
-      return new Response(txt, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="${nom}.ics"`, "Cache-Control": "no-store" } });
+    // Fichier calendrier (.ics) : lien à usage court créé par un compte connecté (voir POST /ics plus bas)
+    const mIcs = p.match(/^\/ics\/([a-f0-9]{32})$/);
+    if (mIcs && req.method === "GET") {
+      const o = await env.SANTE_FICHIERS.getWithMetadata("ics_" + mIcs[1]);
+      if (!o.value) return new Response("Lien expiré : retourne dans l'appli et touche de nouveau « + Calendrier ».", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", ...SECU } });
+      return new Response(o.value, { headers: { "Content-Type": "text/calendar; charset=utf-8", "Content-Disposition": `inline; filename="${(o.metadata && o.metadata.nom) || "rappel"}.ics"`, "Cache-Control": "no-store", ...SECU } });
     }
 
     if (p === "/faceid/defi" && req.method === "POST") return json(req, { challenge: await defi(env, ""), rpId: env.RP_ID || RP_ID });
@@ -205,6 +218,14 @@ export async function sante(req, env) {
     if (p === "/rev") {
       const r = await env.SANTE.prepare("SELECT v FROM rev WHERE k='rev'").first();
       return json(req, { rev: r ? r.v : 0 });
+    }
+
+    if (p === "/ics" && req.method === "POST") {
+      const txt = await req.text();
+      if (!icsValide(txt)) return json(req, { error: "Rappel de calendrier refusé (contenu non conforme)." }, 400);
+      const id = alea(16), nom = String(url.searchParams.get("n") || "rappel").replace(/[^a-z0-9-]/gi, "").slice(0, 40) || "rappel";
+      await env.SANTE_FICHIERS.put("ics_" + id, txt, { expirationTtl: 600, metadata: { owner: me.id, nom } });
+      return json(req, { ok: true, id });
     }
 
     if (p === "/faceid/options" && req.method === "POST") return json(req, { challenge: await defi(env, me.id), rpId: env.RP_ID || RP_ID, uid: b64u(new TextEncoder().encode(me.id)), name: me.name });

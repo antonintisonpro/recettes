@@ -431,8 +431,8 @@ let toastT=0;
 function toast(msg,err){const t=$('#toast');t.querySelector('span').textContent=msg;t.querySelector('b').textContent=err?'!':'✓';t.classList.toggle('err',!!err);t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),err?4200:2600)}
 const FEM=['ordo','fact','carte','visite','fiche'],SAVED=k=>(KIND[k]||'Élément')+(FEM.includes(k)?' enregistrée':' enregistré');
 async function saveFile(name,blob){
- if(/\.ics$/.test(name)){const t=await blob.text();const u=RELAIS+'/ics?'+new URLSearchParams({n:name.replace(/\.ics$/,''),d:b64u(new TextEncoder().encode(t))});
-  toast('Calendrier ouvert : touche « Ajouter » pour confirmer');LSs('sante_icsAt',String(Date.now()));setTimeout(()=>{location.href=u},350);return}
+ if(/\.ics$/.test(name)){const t=await blob.text();let r;try{r=await api('/ics?'+new URLSearchParams({n:name.replace(/\.ics$/,'')}),{method:'POST',headers:{'Content-Type':'text/calendar'},body:t})}catch(e){toast(e.message||'Ajout au calendrier impossible',1);return}
+  toast('Calendrier ouvert : touche « Ajouter » pour confirmer');LSs('sante_icsAt',String(Date.now()));setTimeout(()=>{location.href=RELAIS+'/ics/'+r.id},350);return}
  const f=new File([blob],name,{type:blob.type});
  if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e&&e.name==='AbortError')return}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000)}
