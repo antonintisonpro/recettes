@@ -82,10 +82,22 @@ main{padding-top:8px}
 .stats div{flex:1;border:1px solid var(--line);border-radius:20px;padding:12px 14px;background:var(--card)}
 .stats b{font-family:Quicksand,sans-serif;font-size:28px;display:block;line-height:1.1}
 .stats span{font-size:13px;color:var(--soft);font-weight:600}
-.week{display:flex;gap:6px;margin-top:10px}
-.week i{flex:1;height:36px;border-radius:12px;border:1px solid var(--line);font-style:normal;font-size:12px;font-weight:700;display:grid;place-items:center;color:var(--soft)}
-.week i.y{background:var(--sun);border-color:var(--sun);color:#272a3f}
-.week i.t{border:1.5px solid var(--ink)}
+.wnav{display:flex;align-items:center;justify-content:space-between;margin-top:12px;font-size:14px;font-weight:700}
+.wnav button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:18px}
+.wnav button:disabled{opacity:.3}
+.week{display:flex;gap:6px;margin-top:8px}
+.week button{flex:1;min-height:54px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:12px;font-weight:700;color:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.15;padding:4px 0}
+.week button b{font-size:15px;color:var(--ink)}
+.week button.y{background:var(--sun);border-color:var(--sun);color:#272a3f}.week button.y b{color:#272a3f}
+.week button.t{border:1.5px solid var(--ink)}
+.week button:disabled{opacity:.35}
+.dhint{font-size:13px;color:var(--soft);margin:8px 0 0}
+.drow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.drow:last-child{border:0}
+.drow div{flex:1}.drow h4{margin:0;font-size:16px;font-family:Quicksand,sans-serif}
+.drow small{font-size:13px;color:var(--soft)}
+.tg{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);flex:none;display:grid;place-items:center;font-size:18px;color:var(--soft);background:var(--card)}
+.tg.y{background:var(--mint);border-color:var(--mint);color:#fff}
 .tip{border-radius:22px;padding:16px 18px;background:color-mix(in srgb,var(--lilac) 13%,var(--card));display:flex;gap:14px;align-items:flex-start}
 .tip svg{flex:none;color:var(--lilac)}
 .tip p{margin:0}
@@ -102,7 +114,9 @@ main{padding-top:8px}
   <div class="tip"><svg class="ln" width="30" height="30" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0 0 12 3z"/></svg><p id="tip"></p></div>
   <p class="label">Votre semaine</p>
   <div class="stats"><div><b id="st1">0</b><span>jours d'affilée</span></div><div><b id="st2">0</b><span>activités cette semaine</span></div></div>
+  <div class="wnav"><button data-a="wk" data-k="-1" aria-label="Semaine précédente">‹</button><span id="wlab"></span><button data-a="wk" data-k="1" id="wnext" aria-label="Semaine suivante">›</button></div>
   <div class="week" id="week"></div>
+  <p class="dhint">Touche un jour pour voir ou corriger les activités faites ce jour-là.</p>
 </section>
 
 <style>
@@ -248,7 +262,7 @@ textarea.fld{min-height:84px;font-size:13px;resize:vertical}
 html.big{zoom:1.12}
 </style>
 <div class="panel" id="panel" role="dialog" aria-label="Paramètres">
-  <div class="pbar"><h2>Paramètres</h2><button class="btn main" data-a="close" style="min-height:40px">OK</button></div>
+  <div class="pbar"><h2 id="ptitle">Paramètres</h2><button class="btn main" data-a="close" style="min-height:40px">OK</button></div>
   <div class="pbody" id="pbody"></div>
 </div>
 <div class="toast" id="toast" role="status"></div>
@@ -302,7 +316,7 @@ const dayNum=d=>Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86
 const fmt=(d,o)=>d.toLocaleDateString('fr-FR',o||{day:'numeric',month:'long',year:'numeric'});
 const addM=(d,n)=>new Date(d.getFullYear(),d.getMonth()+n,d.getDate());
 const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
-function age(){const b=parseD(S.birth),t=today();let m=(t.getFullYear()-b.getFullYear())*12+t.getMonth()-b.getMonth(),d=t.getDate()-b.getDate();if(d<0){m--;d+=new Date(t.getFullYear(),t.getMonth(),0).getDate()}return{m:Math.max(m,0),d:Math.max(d,0),neg:t<b}}
+function age(at){const b=parseD(S.birth),t=at||today();let m=(t.getFullYear()-b.getFullYear())*12+t.getMonth()-b.getMonth(),d=t.getDate()-b.getDate();if(d<0){m--;d+=new Date(t.getFullYear(),t.getMonth(),0).getDate()}return{m:Math.max(m,0),d:Math.max(d,0),neg:t<b}}
 const bandOf=m=>BANDS.find(b=>m>=b.a&&m<b.b)||BANDS[0];
 const stageOf=m=>m<4?null:STAGES.find(s=>m>=s.a&&m<s.b);
 const curStage=()=>S.stage&&S.stage!=='auto'?STAGES.find(s=>s.k===S.stage):stageOf(age().m);
@@ -313,7 +327,7 @@ const VERSION='2.0';
 const svg=(k,w,sw)=>`<svg viewBox="0 0 48 48" width="${w||26}" height="${w||26}" class="ln" style="stroke-width:${sw||2.2}">${IC[k]}</svg>`;
 const tint=(c,p)=>`color-mix(in srgb,${c} ${p||15}%,var(--card))`;
 const heartBtn=(id,cls)=>`<button class="heart${S.fav[id]?' on':''} ${cls||''}" data-a="fav" data-id="${id}" aria-label="Favori" aria-pressed="${!!S.fav[id]}"><svg width="22" height="22" viewBox="0 0 24 24" class="ln" style="stroke-width:1.6">${IC.heart}</svg></button>`;
-let view='jour',selBand=null,selCat='all',selStage=null,selType='all',qa='',qr='';
+let wOff=0,selDay=null,qd='',view='jour',selBand=null,selCat='all',selStage=null,selType='all',qa='',qr='';
 
 function head(){
   const a=age();
@@ -337,9 +351,12 @@ function jour(){
   $('#tip').textContent=D.TIPS[dn%D.TIPS.length];
   let st=0,dd=today();if(!(S.done[keyOf(dd)]||[]).length)dd.setDate(dd.getDate()-1);
   while((S.done[keyOf(dd)]||[]).length){st++;dd.setDate(dd.getDate()-1)}
-  const mon=today();mon.setDate(mon.getDate()-((mon.getDay()+6)%7));let wk=0,cells='';
-  for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const n=(S.done[keyOf(x)]||[]).length;wk+=n;cells+=`<i class="${n?'y':''}${keyOf(x)===k?' t':''}">${'LMMJVSD'[i]}</i>`}
-  $('#st1').textContent=st;$('#st2').textContent=wk;$('#week').innerHTML=cells;
+  const mon=today();mon.setDate(mon.getDate()-((mon.getDay()+6)%7)+7*wOff);let wk=0,cells='';const t0=today();
+  for(let i=0;i<7;i++){const x=new Date(mon);x.setDate(mon.getDate()+i);const kx=keyOf(x),n=(S.done[kx]||[]).length;wk+=n;cells+=`<button data-a="day" data-k="${kx}" class="${n?'y':''}${kx===k?' t':''}" ${x>t0?'disabled':''} aria-label="${fmt(x,{weekday:'long',day:'numeric',month:'long'})}${n?', '+n+' activité'+(n>1?'s':''):''}">${'LMMJVSD'[i]}<b>${x.getDate()}</b></button>`}
+  const sun=new Date(mon);sun.setDate(mon.getDate()+6);
+  $('#wlab').textContent=wOff===0?'Cette semaine':wOff===-1?'Semaine dernière':'Du '+fmt(mon,{day:'numeric',month:'short'})+' au '+fmt(sun,{day:'numeric',month:'short'});
+  $('#wnext').disabled=wOff>=0;
+  $('#st1').textContent=st;$('#st2').textContent=wk;$('#st2').nextElementSibling.textContent=wOff===0?'activités cette semaine':'activités cette semaine-là';$('#week').innerHTML=cells;
   const sg=curStage(),b=parseD(S.birth);
   if(!sg){
     const f=addM(b,4),l=addM(b,6),left=Math.max(0,Math.ceil((f-today())/864e5));
@@ -418,8 +435,11 @@ document.addEventListener('click',e=>{
   else if(a==='stage'){selStage=t.dataset.k;if(selType==='fav')selType='all';render()}
   else if(a==='type'){selType=t.dataset.k;render()}
   else if(a==='food'){const f=t.dataset.f,v=S.tasted[f];if(!v)S.tasted[f]={d:k,s:1};else if(v.s<3)v.s++;else delete S.tasted[f];save();render()}
-  else if(a==='settings'){params();$('#panel').classList.add('on');$('#panel').scrollTop=0}
-  else if(a==='close'){$('#panel').classList.remove('on');render()}
+  else if(a==='wk'){wOff=Math.min(0,wOff+ +t.dataset.k);render()}
+  else if(a==='day'){selDay=t.dataset.k;qd='';dayPanel();$('#panel').classList.add('on');$('#panel').scrollTop=0}
+  else if(a==='dtog'){const l=S.done[selDay]||(S.done[selDay]=[]),i=l.indexOf(t.dataset.id);i<0?l.push(t.dataset.id):l.splice(i,1);if(!l.length)delete S.done[selDay];save();dayPanel(true);toast(i<0?'Activité ajoutée':'Activité retirée')}
+  else if(a==='settings'){selDay=null;$('#ptitle').textContent='Paramètres';params();$('#panel').classList.add('on');$('#panel').scrollTop=0}
+  else if(a==='close'){$('#panel').classList.remove('on');selDay=null;render()}
   else if(a==='p-who'){S.who=t.dataset.k;save();params();toast('Profil enregistré')}
   else if(a==='p-extra'){S.extra=Math.max(0,Math.min(4,(S.extra??2)+ +t.dataset.k));save();params()}
   else if(a==='p-stage'){S.stage=t.dataset.k;selStage=null;save();params();toast('Étape enregistrée')}
@@ -433,6 +453,21 @@ document.addEventListener('click',e=>{
 });
 $('#qa').addEventListener('input',e=>{qa=e.target.value;eveil()});
 $('#qr').addEventListener('input',e=>{qr=e.target.value;repas()});
+$('#pbody').addEventListener('input',e=>{if(e.target.id==='qd'){qd=e.target.value;dayPanel(true)}});
+const actById=id=>Object.values(ACTS).flat().find(x=>x.id===id);
+function dayPanel(keep){
+  const d=parseD(selDay),a=age(d),bk=bandOf(a.m).k,done=(S.done[selDay]||[]).map(actById).filter(Boolean);
+  $('#ptitle').textContent=fmt(d,{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());
+  const row=(x,on)=>`<div class="drow"><span class="ico" style="background:${tint(CAT[x.c].c,18)};color:${CAT[x.c].c};width:40px;height:40px;border-radius:13px">${svg(x.c,22,2.2)}</span><div><h4>${esc(x.t)}</h4><small>${CAT[x.c].l} · ${esc(x.du)}</small></div><button class="tg${on?' y':''}" data-a="dtog" data-id="${x.id}" aria-label="${on?'Retirer':'Ajouter'}">${on?'✓':'+'}</button></div>`;
+  const q=norm(qd.trim()),ids=new Set(done.map(x=>x.id));
+  const pool=(q?Object.values(ACTS).flat():ACTS[bk]).filter(x=>!ids.has(x.id)&&(!q||norm(x.t+' '+x.how).includes(q)));
+  const html=`<h3>Faites ce jour-là (${done.length})</h3><div class="grp">${done.length?done.map(x=>row(x,1)).join(''):'<p class="aide" style="margin:12px 0">Rien de noté pour ce jour. Ajoute ci-dessous ce que vous avez fait.</p>'}</div>
+  <h3>Ajouter une activité</h3>${keep?'':'<div class="search" style="margin-top:0"><svg class="ln" width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="qd" type="search" placeholder="Chercher une activité" aria-label="Chercher une activité"></div>'}
+  <div id="dpool"></div>`;
+  const pl=`<p class="aide" style="margin:0 0 8px">${q?'Résultats pour tous les âges':'Activités pour '+BL[bk]+', son âge ce jour-là'}</p><div class="grp">${pool.slice(0,60).map(x=>row(x,0)).join('')||'<p class="aide" style="margin:12px 0">Aucune activité ne correspond.</p>'}</div>`;
+  if(keep&&$('#dpool')){$('#pbody').firstElementChild.nextElementSibling.innerHTML=done.length?done.map(x=>row(x,1)).join(''):'<p class="aide" style="margin:12px 0">Rien de noté pour ce jour. Ajoute ci-dessous ce que vous avez fait.</p>';$('#pbody').firstElementChild.textContent='Faites ce jour-là ('+done.length+')';$('#dpool').innerHTML=pl;return}
+  $('#pbody').innerHTML=html;$('#dpool').innerHTML=pl;
+}
 $('#pbody').addEventListener('change',e=>{const t=e.target;
   if(t.id==='p-name'){const v=t.value.trim();if(v){S.name=v;save();head();toast('Prénom enregistré')}}
   else if(t.id==='p-birth'){if(/^\d{4}-\d{2}-\d{2}$/.test(t.value)){S.birth=t.value;selBand=null;selStage=null;save();head();params();toast('Date enregistrée')}}
