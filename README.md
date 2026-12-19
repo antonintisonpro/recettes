@@ -20,4 +20,6 @@ Appli d'éveil et de diversification pour Marceau : https://antonintisonpro.gith
 
 - `marceau/index.html` : l'appli (PWA, à ajouter à l'écran d'accueil). Âge calculé depuis la date de naissance, activité et repas du jour, favoris, aliments goûtés, repères.
 - `marceau/data.js` : les contenus (activités par âge, recettes par étape, aliments, astuces, repères).
-- Données (coches, favoris, aliments goûtés) gardées sur le téléphone, sans relais.
+- Synchro Léa / Antonin par le relais (code famille, même que Recettes) : tout l'état de l'appli est rangé dans une ligne `ideas` d'id `marceau-sync` (semaine `marceau`, invisible dans Recettes), fusionnée clé par clé selon la date de modification. Ligne réécrite au moins tous les 20 jours (le relais ne renvoie que les idées de moins de 90 jours).
+- Photos des « premières fois » : table `photos` du relais (`/api/photo`, id `marceau-…` aléatoire).
+- Menu de la semaine : « Ajouter aux courses » écrit dans la table `items` de Recettes.
