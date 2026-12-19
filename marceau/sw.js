@@ -1,5 +1,5 @@
 // Service worker des « Journées de Marceau » : l'appli s'ouvre même sans réseau.
-const VERSION = "marceau-v3";
+const VERSION = "marceau-v4";
 const COQUILLE = ["./", "./index.html", "./data.js?v=1", "./manifest.json", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
