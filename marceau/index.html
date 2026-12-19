@@ -205,6 +205,32 @@ main{padding-top:8px}
 .gbox{border:1px solid var(--line);border-radius:22px;padding:14px 16px;background:var(--card)}
 .gbox b{font-family:Quicksand,sans-serif;font-size:28px}
 </style>
+<style>
+.hcard .meta2{font-size:13px;color:var(--soft);font-weight:600;display:block}
+.dates{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.dates button{min-height:34px;padding:4px 10px 4px 6px;border-radius:999px;border:1px solid var(--line);background:var(--card);font-size:13px;font-weight:700;display:inline-flex;align-items:center;gap:5px}
+.dates button span{width:20px;height:20px;display:grid;place-items:center}
+.dates button svg{width:20px;height:20px}
+.redo{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.redo .btn{flex:1 1 120px;padding-inline:10px}
+.redo label{flex:1 1 100px;position:relative;min-height:46px;border-radius:999px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--card)}
+.redo input{position:absolute;inset:0;opacity:0;width:100%;height:100%;font-size:16px}
+.hsum{display:flex;gap:10px;margin-bottom:12px}
+.hsum div{flex:1;border:1px solid var(--line);border-radius:18px;padding:10px 14px;background:var(--card)}
+.hsum b{font-family:Quicksand,sans-serif;font-size:24px;display:block;line-height:1.1}
+.hsum span{font-size:12.5px;color:var(--soft);font-weight:600}
+</style>
+<section class="view" id="v-hist">
+  <h2 style="font-size:30px">Déjà faites</h2>
+  <p class="sub">Toutes les activités faites avec lui. Touche une carte pour voir les dates, son avis et la refaire.</p>
+  <div class="hsum" id="hsum"></div>
+  <div class="search"><svg class="ln" width="20" height="20" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="qh" type="search" placeholder="Chercher une activité faite" aria-label="Chercher une activité faite"></div>
+  <div class="row" id="hsort"></div>
+  <div class="row" id="hcats"></div>
+  <p class="count" id="hcount"></p>
+  <div id="hlist"></div>
+</section>
+
 <section class="view" id="v-gout">
   <h2 style="font-size:30px">Aliments goûtés</h2>
   <p class="sub">Touche un aliment pour passer de « goûté » à « aimé » puis « pas fan ». Touche encore pour remettre à zéro.</p>
@@ -248,7 +274,7 @@ main{padding-top:8px}
 <style>
 nav{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:5}
 nav div{display:flex;max-width:560px;margin:0 auto}
-nav button{flex:1;min-height:58px;color:var(--soft);font-size:11.5px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+nav button{flex:1;min-height:58px;color:var(--soft);font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 nav button svg{width:26px;height:26px}
 nav button[aria-current=page]{color:var(--ink)}
 nav button[aria-current=page] svg{color:var(--coral)}
@@ -342,11 +368,11 @@ const curStage=()=>S.stage&&S.stage!=='auto'?STAGES.find(s=>s.k===S.stage):stage
 const pickActs=l=>{const f=l.filter(x=>!(S.hide||[]).includes(x.c));return f.length?f:l};
 const avoidT=()=>(S.avoid||'').split(',').map(x=>norm(x.trim())).filter(x=>x.length>1);
 const recOk=r=>{const t=avoidT();if(!t.length)return true;const h=norm(r.n+' '+r.ing.join(' '));return !t.some(x=>h.includes(x))};
-const VERSION='2.3';
+const VERSION='2.4';
 const svg=(k,w,sw)=>`<svg viewBox="0 0 48 48" width="${w||26}" height="${w||26}" class="ln" style="stroke-width:${sw||2.2}">${IC[k]}</svg>`;
 const tint=(c,p)=>`color-mix(in srgb,${c} ${p||15}%,var(--card))`;
 const heartBtn=(id,cls)=>`<button class="heart${S.fav[id]?' on':''} ${cls||''}" data-a="fav" data-id="${id}" aria-label="Favori" aria-pressed="${!!S.fav[id]}"><svg width="22" height="22" viewBox="0 0 24 24" class="ln" style="stroke-width:1.6">${IC.heart}</svg></button>`;
-let wOff=0,selDay=null,qd='',view='jour',selBand=null,selCat='all',selStage=null,selType='all',qa='',qr='';
+let hSort='recent',hCat='all',qh='',wOff=0,selDay=null,qd='',view='jour',selBand=null,selCat='all',selStage=null,selType='all',qa='',qr='';
 
 function head(){
   const a=age();
@@ -422,6 +448,25 @@ function repas(){
   $('#rules').innerHTML=RULES.map((r,i)=>`<div><b>${i+1}</b><span>${esc(r)}</span></div>`).join('');
 }
 const SL=['','Goûté','Aimé','Pas fan'];
+function histView(){
+  const k=keyOf(today()),q=norm(qh.trim());
+  let L=allActs().map(x=>{const h=hist(x.id);return h.length?{x,h,last:h[h.length-1].d,m:avgP(x.id)}:null}).filter(Boolean);
+  const nDays=Object.keys(S.done).length,nTot=L.reduce((a,b)=>a+b.h.length,0);
+  $('#hsum').innerHTML=`<div><b>${L.length}</b><span>activités différentes</span></div><div><b>${nTot}</b><span>fois au total</span></div><div><b>${nDays}</b><span>jours notés</span></div>`;
+  $('#hsort').innerHTML=[['recent','Les plus récentes'],['love','Ses préférées'],['often','Les plus faites'],['old','À refaire, pas faites depuis un moment']].map(([v,l])=>`<button class="chip" data-a="hsort" data-k="${v}" aria-pressed="${hSort===v}">${l}</button>`).join('');
+  const cats=[...new Set(L.map(z=>z.x.c))];
+  $('#hcats').innerHTML=`<button class="chip" data-a="hcat" data-k="all" aria-pressed="${hCat==='all'}">Tout</button>`+cats.map(c=>`<button class="chip" data-a="hcat" data-k="${c}" aria-pressed="${hCat===c}"><i style="background:${CAT[c].c}"></i>${CAT[c].l}</button>`).join('');
+  L=L.filter(z=>(hCat==='all'||z.x.c===hCat)&&(!q||norm(z.x.t+' '+z.x.how).includes(q)));
+  if(hSort==='old')L=L.filter(z=>z.m===0||z.m>=3.5);
+  const by={recent:(a,b)=>b.last.localeCompare(a.last),love:(a,b)=>b.m-a.m||b.h.length-a.h.length,often:(a,b)=>b.h.length-a.h.length||b.last.localeCompare(a.last),old:(a,b)=>a.last.localeCompare(b.last)};
+  L.sort(by[hSort]);
+  $('#hcount').textContent=L.length?L.length+' activité'+(L.length>1?'s':'')+(hSort==='old'?' qu\'il aime ou pas encore notées, la plus ancienne en premier':''):'';
+  $('#hlist').innerHTML=L.length?L.map(({x,h,last,m})=>{const c=CAT[x.c],dn=(S.done[k]||[]).includes(x.id),mm=Math.round(m);
+    return `<details class="card hcard" id="h-${x.id}"><summary><span class="ico" style="background:${tint(c.c,18)};color:${c.c}">${svg(x.c,26,2.2)}</span><div><h3>${esc(x.t)}</h3><span class="meta2">${h.length} fois · dernière le ${fmt(parseD(last),{day:'numeric',month:'short'})}${x.mine?' · Perso':''}</span></div><span class="dot">${mm?`<span style="color:${FC[mm]};width:30px;display:block">${face(mm)}</span>`:''}</span></summary>
+    <div class="in"><p style="font-size:15px">${esc(x.how)}</p><b style="font-size:14px">Les fois où vous l'avez faite</b><div class="dates">${h.slice().reverse().map(z=>`<button data-a="day" data-k="${z.d}" aria-label="Ouvrir le ${fmt(parseD(z.d),{day:'numeric',month:'long'})}"><span style="color:${z.p?FC[z.p]:'var(--soft)'}">${z.p?face(z.p):'<svg viewBox="0 0 24 24" class="ln"><circle cx="12" cy="12" r="4"/></svg>'}</span>${fmt(parseD(z.d),{day:'numeric',month:'short'})}</button>`).join('')}</div>
+    ${dn?baro(k,x.id):''}${evo(x.id)}
+    <div class="redo"><button class="btn ${dn?'ok':'main'}" data-a="hredo" data-id="${x.id}">${dn?'Refaite ✓':'Refaire aujourd\'hui'}</button><label>Autre jour<input type="date" data-hdate="${x.id}" max="${k}" aria-label="Noter à une autre date"></label>${heartBtn(x.id)}</div></div></details>`}).join(''):`<p class="empty">${Object.keys(S.done).length?'Aucune activité ne correspond.':'Quand vous cochez une activité, elle arrive ici. Vous pourrez la retrouver et la refaire.'}</p>`;
+}
 function gout(){
   let tot=0,n=0;
   $('#glist').innerHTML=D.FOODS.map(([cat,items])=>`<p class="label">${cat}</p><div class="foods">${items.map(raw=>{const al=raw.endsWith('*'),f=al?raw.slice(0,-1):raw,v=S.tasted[f];tot++;if(v)n++;return `<button class="food${v?' s'+v.s:''}" data-a="food" data-f="${esc(f)}">${esc(f)}${al?'<span class="al" title="Allergène"></span>':''}<small>${v?SL[v.s]+' · '+fmt(parseD(v.d),{day:'numeric',month:'short'}):'Pas encore'}</small></button>`}).join('')}</div>`).join('');
@@ -433,9 +478,9 @@ function rep(){
   $('#ms').innerHTML=D.MS[b.k].map(x=>`<div><b style="background:${BCOL[i]}"></b><span>${esc(x)}</span></div>`).join('');
   $('#safe').innerHTML=SAFE.map(x=>`<div><b style="background:var(--coral)"></b><span>${esc(x)}</span></div>`).join('');
 }
-const TABS=[['jour','Aujourd\'hui','<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>'],['eveil','Éveil','<rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/><rect x="8.25" y="3.5" width="7.5" height="7.5" rx="2"/>'],['repas','Repas','<path d="M2.5 11h19a9.5 9.5 0 0 1-19 0z"/><path d="M15 3l-3 7M18.5 4l-4.5 6.5"/>'],['gout','Goûtés','<path d="M12 4c4.5 0 7.5 4 7.5 9s-3 8-7.5 8-7.5-3-7.5-8 3-9 7.5-9z"/><path d="M12 4c1-1.5 3-2 4.5-1.5M9 13l2 2 4-4"/>'],['rep','Repères','<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6z"/>']];
+const TABS=[['jour','Aujourd\'hui','<circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>'],['eveil','Éveil','<rect x="3.5" y="13" width="7.5" height="7.5" rx="2"/><rect x="13" y="13" width="7.5" height="7.5" rx="2"/><rect x="8.25" y="3.5" width="7.5" height="7.5" rx="2"/>'],['hist','Faites','<path d="M12 3.5a8.5 8.5 0 1 1-8.2 6.3"/><path d="M3.5 4.5v5.3h5.3"/><path d="M12 8v4.5l3 2"/>'],['repas','Repas','<path d="M2.5 11h19a9.5 9.5 0 0 1-19 0z"/><path d="M15 3l-3 7M18.5 4l-4.5 6.5"/>'],['gout','Goûtés','<path d="M12 4c4.5 0 7.5 4 7.5 9s-3 8-7.5 8-7.5-3-7.5-8 3-9 7.5-9z"/><path d="M12 4c1-1.5 3-2 4.5-1.5M9 13l2 2 4-4"/>'],['rep','Repères','<path d="M12 3l2.6 5.6 6 .6-4.5 4 1.3 6-5.4-3.1-5.4 3.1 1.3-6-4.5-4 6-.6z"/>']];
 function nav(){$('#nav').innerHTML=TABS.map(([k,l,p])=>`<button data-a="tab" data-k="${k}" ${k===view?'aria-current="page"':''}><svg viewBox="0 0 24 24" class="ln" style="stroke-width:1.5">${p}</svg>${l}</button>`).join('')}
-function render(){head();nav();document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));({jour,eveil,repas,gout,rep})[view]()}
+function render(){head();nav();document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+view));({jour,eveil,hist:histView,repas,gout,rep})[view]()}
 function go(v){view=v;try{history.replaceState(null,'','#'+v)}catch(e){}render();window.scrollTo(0,0)}
 const h=location.hash.slice(1);if(TABS.some(t=>t[0]===h))view=h;
 window.addEventListener('hashchange',()=>{const x=location.hash.slice(1);if(TABS.some(t=>t[0]===x)&&x!==view){view=x;render()}});
@@ -460,6 +505,9 @@ document.addEventListener('click',e=>{
   else if(a==='wk'){wOff=Math.min(0,wOff+ +t.dataset.k);render()}
   else if(a==='day'){selDay=t.dataset.k;qd='';dayPanel();$('#panel').classList.add('on');$('#panel').scrollTop=0}
   else if(a==='dtog'){const l=S.done[selDay]||(S.done[selDay]=[]),i=l.indexOf(t.dataset.id);i<0?l.push(t.dataset.id):(l.splice(i,1),S.rate[selDay]&&delete S.rate[selDay][t.dataset.id]);if(!l.length)delete S.done[selDay];save();dayPanel(true);toast(i<0?'Activité ajoutée':'Activité retirée')}
+  else if(a==='hsort'){hSort=t.dataset.k;render()}
+  else if(a==='hcat'){hCat=t.dataset.k;render()}
+  else if(a==='hredo'){const l=S.done[k]||(S.done[k]=[]),i=l.indexOf(t.dataset.id);i<0?l.push(t.dataset.id):(l.splice(i,1),S.rate[k]&&delete S.rate[k][t.dataset.id]);if(!l.length)delete S.done[k];save();rerender();toast(i<0?'Notée pour aujourd\'hui':'Retirée d\'aujourd\'hui')}
   else if(a==='rp'||a==='ra'){const d=t.dataset.d,id=t.dataset.id,v=+t.dataset.v,f=a==='rp'?'p':'a';const m=S.rate[d]||(S.rate[d]={}),r=m[id]||(m[id]={});if(r[f]===v)delete r[f];else r[f]=v;if(!r.p&&!r.a)delete m[id];if(!Object.keys(m).length)delete S.rate[d];save();if(selDay&&$('#panel').classList.contains('on'))dayPanel(true);else rerender();if(f==='p'&&r.p)toast(PL[v])}
   else if(a==='cdu'){cdu=t.dataset.k;document.querySelectorAll('[data-a=cdu]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===cdu))}
   else if(a==='cana'){const tx=$('#ctext').value.trim();if(tx.length<4){toast('Décris l\'activité en quelques mots');return}const bk=bandOf(age(parseD(selDay)).m).k;draft=Object.assign(analyse(tx,bk),{how:tx,bk});$('#cres').innerHTML=draftHTML();$('#cres').scrollIntoView({block:'nearest',behavior:'smooth'})}
@@ -481,6 +529,8 @@ document.addEventListener('click',e=>{
 });
 $('#qa').addEventListener('input',e=>{qa=e.target.value;eveil()});
 $('#qr').addEventListener('input',e=>{qr=e.target.value;repas()});
+$('#qh').addEventListener('input',e=>{qh=e.target.value;histView()});
+$('#hlist').addEventListener('change',e=>{const t=e.target,id=t.dataset.hdate;if(!id||!/^\d{4}-\d{2}-\d{2}$/.test(t.value))return;if(t.value>keyOf(today())){toast('Choisis une date passée');return}const l=S.done[t.value]||(S.done[t.value]=[]);if(!l.includes(id))l.push(id);save();rerender();toast('Notée le '+fmt(parseD(t.value),{day:'numeric',month:'long'}))});
 $('#pbody').addEventListener('input',e=>{if(e.target.id==='qd'){qd=e.target.value;dayPanel(true)}});
 const allActs=()=>Object.values(ACTS).flat().concat(S.custom);
 const FC=['','#e8604c','#f59f3a','#e8b400','#7cbf3f','#22b59a'],PL=['','Pas aimé','Bof','Ça va','Aimé','Adoré'],AL=['','Découvre','Progresse','À l\'aise'];
