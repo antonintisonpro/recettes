@@ -93,11 +93,27 @@ main{padding-top:8px}
 .week button:disabled{opacity:.35}
 .dhint{font-size:13px;color:var(--soft);margin:8px 0 0}
 .drow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
-.drow:last-child{border:0}
+.drow:last-child{border:0}#dlist .drow{border:0}#dlist .drate:last-child{border:0}
 .drow div{flex:1}.drow h4{margin:0;font-size:16px;font-family:Quicksand,sans-serif}
 .drow small{font-size:13px;color:var(--soft)}
 .tg{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);flex:none;display:grid;place-items:center;font-size:18px;color:var(--soft);background:var(--card)}
 .tg.y{background:var(--mint);border-color:var(--mint);color:#fff}
+.baro{margin-top:14px;display:grid;gap:7px}
+.bl{font-size:13px;font-weight:700;color:var(--soft)}
+.faces{display:flex;gap:6px}
+.face{flex:1;min-height:46px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;color:var(--fc)}
+.face.on{background:var(--fc);border-color:var(--fc);color:#fff}
+.face svg{width:28px;height:28px}
+.drate{padding:2px 0 14px;border-bottom:1px solid var(--line)}.drate .baro{margin-top:0}
+.evo{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.evo p{margin:2px 0;font-size:14px}
+.bars{display:flex;gap:5px;align-items:flex-end;height:84px;margin-top:10px}
+.bars div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;font-size:10px;font-weight:600;color:var(--soft);gap:3px;max-width:44px}
+.bars i{display:block;width:100%;max-width:26px;border-radius:7px 7px 3px 3px}
+.top3{display:grid;gap:8px}
+.top3 button{display:flex;align-items:center;gap:12px;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:10px 12px;min-height:60px}
+.top3 b{font-family:Quicksand,sans-serif;font-size:16px;display:block;line-height:1.2}
+.top3 small{font-size:13px;color:var(--soft)}
 .tip{border-radius:22px;padding:16px 18px;background:color-mix(in srgb,var(--lilac) 13%,var(--card));display:flex;gap:14px;align-items:flex-start}
 .tip svg{flex:none;color:var(--lilac)}
 .tip p{margin:0}
@@ -117,6 +133,8 @@ main{padding-top:8px}
   <div class="wnav"><button data-a="wk" data-k="-1" aria-label="Semaine précédente">‹</button><span id="wlab"></span><button data-a="wk" data-k="1" id="wnext" aria-label="Semaine suivante">›</button></div>
   <div class="week" id="week"></div>
   <p class="dhint">Touche un jour pour voir ou corriger les activités faites ce jour-là.</p>
+  <p class="label" id="toplab" style="display:none">Ce qu'il préfère</p>
+  <div class="top3" id="top3"></div>
 </section>
 
 <style>
@@ -303,10 +321,10 @@ const SAFE=['Toujours à côté de lui pendant les jeux au sol, le bain et les r
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const KEY='journees-bebe-v1';
-let S={name:'Marceau',birth:'2026-09-02',done:{},skip:{},mskip:{},tasted:{},fav:{},custom:[],who:'',extra:2,hide:[],stage:'auto',avoid:'',theme:'auto',big:false};
+let S={name:'Marceau',birth:'2026-09-02',done:{},skip:{},mskip:{},tasted:{},fav:{},custom:[],rate:{},who:'',extra:2,hide:[],stage:'auto',avoid:'',theme:'auto',big:false};
 try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}
 for(const f in S.tasted)if(typeof S.tasted[f]==='string')S.tasted[f]={d:S.tasted[f],s:1};
-S.fav=S.fav||{};S.custom=S.custom||[];
+S.fav=S.fav||{};S.custom=S.custom||[];S.rate=S.rate||{};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const pad=n=>String(n).padStart(2,'0');
 const keyOf=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -323,7 +341,7 @@ const curStage=()=>S.stage&&S.stage!=='auto'?STAGES.find(s=>s.k===S.stage):stage
 const pickActs=l=>{const f=l.filter(x=>!(S.hide||[]).includes(x.c));return f.length?f:l};
 const avoidT=()=>(S.avoid||'').split(',').map(x=>norm(x.trim())).filter(x=>x.length>1);
 const recOk=r=>{const t=avoidT();if(!t.length)return true;const h=norm(r.n+' '+r.ing.join(' '));return !t.some(x=>h.includes(x))};
-const VERSION='2.2';
+const VERSION='2.3';
 const svg=(k,w,sw)=>`<svg viewBox="0 0 48 48" width="${w||26}" height="${w||26}" class="ln" style="stroke-width:${sw||2.2}">${IC[k]}</svg>`;
 const tint=(c,p)=>`color-mix(in srgb,${c} ${p||15}%,var(--card))`;
 const heartBtn=(id,cls)=>`<button class="heart${S.fav[id]?' on':''} ${cls||''}" data-a="fav" data-id="${id}" aria-label="Favori" aria-pressed="${!!S.fav[id]}"><svg width="22" height="22" viewBox="0 0 24 24" class="ln" style="stroke-width:1.6">${IC.heart}</svg></button>`;
@@ -344,7 +362,7 @@ function jour(){
   $('#hero').innerHTML=`<div class="hero" style="background:${tint(c.c,16)}"><div class="big" style="color:${c.c}">${svg(act.c,120,1.3)}</div>
   <span class="tag"><i style="width:8px;height:8px;border-radius:50%;background:${c.c};display:inline-block"></i>${c.l}</span><span class="tag">${esc(act.du)}</span>
   <h2>${esc(act.t)}</h2><p class="mat"><b>Matériel :</b> ${esc(act.ma)}</p><p class="how">${esc(act.how)}</p><p class="why">${esc(act.why)}</p>
-  <div class="acts"><button class="btn ${d?'ok':'main'}" data-a="done" data-id="${act.id}">${d?'Fait aujourd\'hui ✓':'C\'est fait !'}</button><button class="btn" data-a="next">Autre idée</button>${heartBtn(act.id)}</div></div><button class="btn" style="width:100%;margin-top:10px;border-style:dashed" data-a="day" data-k="${k}">+ Noter une autre activité faite aujourd'hui</button>`;
+  <div class="acts"><button class="btn ${d?'ok':'main'}" data-a="done" data-id="${act.id}">${d?'Fait ✓':'C\'est fait !'}</button><button class="btn" data-a="next">Autre idée</button>${heartBtn(act.id)}</div>${d?baro(k,act.id):''}${evo(act.id,1)}</div><button class="btn" style="width:100%;margin-top:10px;border-style:dashed" data-a="day" data-k="${k}">+ Noter une autre activité faite aujourd'hui</button>`;
   const nx=Math.min(S.extra??2,list.length-1),seen=new Set([act.id]),ms=[];for(const o of [7,13,19,23,29,3,11]){if(ms.length>=nx)break;const x=list[(off+o)%list.length];if(!seen.has(x.id)){seen.add(x.id);ms.push(x)}}
   $('#minilabel').style.display=$('#mini').style.display=ms.length?'':'none';$('#minilabel').textContent=ms.length===1?'Une idée en plus, si vous avez le temps':(ms.length===2?'Deux':ms.length===3?'Trois':'Quatre')+' idées en plus, si vous avez le temps';
   $('#mini').innerHTML=ms.map(x=>`<button data-a="open" data-id="${x.id}"><span class="ico" style="background:${tint(CAT[x.c].c,18)};color:${CAT[x.c].c};width:38px;height:38px;border-radius:13px">${svg(x.c,22,2.4)}</span><b>${esc(x.t)}</b><small>${CAT[x.c].l} · ${esc(x.du)}</small></button>`).join('');
@@ -357,6 +375,9 @@ function jour(){
   $('#wlab').textContent=wOff===0?'Cette semaine':wOff===-1?'Semaine dernière':'Du '+fmt(mon,{day:'numeric',month:'short'})+' au '+fmt(sun,{day:'numeric',month:'short'});
   $('#wnext').disabled=wOff>=0;
   $('#st1').textContent=st;$('#st2').textContent=wk;$('#st2').nextElementSibling.textContent=wOff===0?'activités cette semaine':'activités cette semaine-là';$('#week').innerHTML=cells;
+  const tops=allActs().map(x=>[x,avgP(x.id)]).filter(z=>z[1]>=3.5).sort((p,q)=>q[1]-p[1]||hist(q[0].id).length-hist(p[0].id).length).slice(0,3);
+  $('#toplab').style.display=tops.length?'':'none';
+  $('#top3').innerHTML=tops.map(([x,m])=>`<button data-a="open" data-id="${x.id}"><span class="ico" style="background:${tint(CAT[x.c].c,18)};color:${CAT[x.c].c};width:40px;height:40px;border-radius:13px">${svg(x.c,22,2.2)}</span><span style="flex:1"><b>${esc(x.t)}</b><small>${PL[Math.round(m)]} en moyenne · faite ${hist(x.id).length} fois</small></span><span style="color:${FC[Math.round(m)]};width:30px;flex:none">${face(Math.round(m))}</span></button>`).join('');
   const sg=curStage(),b=parseD(S.birth);
   if(!sg){
     const f=addM(b,4),l=addM(b,6),left=Math.max(0,Math.ceil((f-today())/864e5));
@@ -372,17 +393,17 @@ function jour(){
 }
 const recIn=r=>`<div class="in"><b>Ingrédients</b><ul class="ing">${r.ing.map(x=>`<li>${esc(x)}</li>`).join('')}</ul><b>Préparation</b><ol class="steps">${r.st.map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`;
 const recCard=(r,lb)=>{const t=TY[r.ty];return `<details class="card"><summary><span class="ico" style="background:${tint(t.c,18)};color:${t.c}">${svg('bowl',26,2.2)}</span><div><h3>${esc(r.n)}</h3><small>${lb?esc(lb)+' · ':''}${t.l} · ${esc(r.t)}</small></div><span class="dot">${S.fav[r.id]?`<svg width="16" height="16" viewBox="0 0 24 24" class="ln" style="fill:var(--coral)">${IC.heart}</svg>`:''}</span></summary>${recIn(r)}<div class="in" style="padding-top:0;display:flex;justify-content:flex-end">${heartBtn(r.id)}</div></details>`};
-function actCard(x,k,open){const d=isDone(k,x.id),c=CAT[x.c];return `<details class="card" id="c-${x.id}"${open?' open':''}><summary><span class="ico" style="background:${tint(c.c,18)};color:${c.c}">${svg(x.c,26,2.2)}</span><div><h3>${esc(x.t)}</h3><small>${x.mine?'Perso · ':''}${c.l} · ${esc(x.du)}</small></div><span class="dot">${S.fav[x.id]?`<svg width="16" height="16" viewBox="0 0 24 24" class="ln" style="fill:var(--coral)">${IC.heart}</svg>`:''}<span class="tick${d?' y':''}">${d?'✓':''}</span></span></summary><div class="in">${x.ma?`<p><b>Matériel :</b> ${esc(x.ma)}</p>`:''}<p>${esc(x.how)}</p><p style="color:var(--soft);font-size:15px">${esc(x.why)}</p><div class="acts" style="margin-top:12px"><button class="btn ${d?'ok':'main'}" data-a="done" data-id="${x.id}">${d?'Fait aujourd\'hui ✓':'Fait aujourd\'hui'}</button>${heartBtn(x.id)}${x.mine?`<button class="btn" data-a="cdel" data-id="${x.id}" style="color:var(--coral)">Supprimer</button>`:''}</div></div></details>`}
+function actCard(x,k,open){const d=isDone(k,x.id),c=CAT[x.c];return `<details class="card" id="c-${x.id}"${open?' open':''}><summary><span class="ico" style="background:${tint(c.c,18)};color:${c.c}">${svg(x.c,26,2.2)}</span><div><h3>${esc(x.t)}</h3><small>${x.mine?'Perso · ':''}${c.l} · ${esc(x.du)}</small></div><span class="dot">${S.fav[x.id]?`<svg width="16" height="16" viewBox="0 0 24 24" class="ln" style="fill:var(--coral)">${IC.heart}</svg>`:''}<span class="tick${d?' y':''}">${d?'✓':''}</span></span></summary><div class="in">${x.ma?`<p><b>Matériel :</b> ${esc(x.ma)}</p>`:''}<p>${esc(x.how)}</p><p style="color:var(--soft);font-size:15px">${esc(x.why)}</p>${d?baro(k,x.id):''}${evo(x.id)}<div class="acts" style="margin-top:12px"><button class="btn ${d?'ok':'main'}" data-a="done" data-id="${x.id}">${d?'Fait aujourd\'hui ✓':'Fait aujourd\'hui'}</button>${heartBtn(x.id)}${x.mine?`<button class="btn" data-a="cdel" data-id="${x.id}" style="color:var(--coral)">Supprimer</button>`:''}</div></div></details>`}
 let openId=null;
 function eveil(){
   const k=keyOf(today()),bk=selBand||bandOf(age().m).k;
   $('#bands').innerHTML=BANDS.map((b,i)=>`<button class="chip" data-a="band" data-k="${b.k}" aria-pressed="${b.k===bk}"><i style="background:${BCOL[i]}"></i>${BL[b.k]}</button>`).join('');
-  $('#cats').innerHTML=`<button class="chip" data-a="cat" data-k="all" aria-pressed="${selCat==='all'}">Tout</button><button class="chip" data-a="cat" data-k="fav" aria-pressed="${selCat==='fav'}" style="color:${selCat==='fav'?'':'var(--coral)'}">♥ Favoris</button><button class="chip" data-a="cat" data-k="mine" aria-pressed="${selCat==='mine'}">✎ Mes activités</button>`+Object.keys(CAT).map(c=>`<button class="chip" data-a="cat" data-k="${c}" aria-pressed="${selCat===c}"><i style="background:${CAT[c].c}"></i>${CAT[c].l}</button>`).join('');
+  $('#cats').innerHTML=`<button class="chip" data-a="cat" data-k="all" aria-pressed="${selCat==='all'}">Tout</button><button class="chip" data-a="cat" data-k="fav" aria-pressed="${selCat==='fav'}" style="color:${selCat==='fav'?'':'var(--coral)'}">♥ Favoris</button><button class="chip" data-a="cat" data-k="top" aria-pressed="${selCat==='top'}">☺ Ses préférées</button><button class="chip" data-a="cat" data-k="mine" aria-pressed="${selCat==='mine'}">✎ Mes activités</button>`+Object.keys(CAT).map(c=>`<button class="chip" data-a="cat" data-k="${c}" aria-pressed="${selCat===c}"><i style="background:${CAT[c].c}"></i>${CAT[c].l}</button>`).join('');
   const q=norm(qa.trim());
-  const src=selCat==='mine'?S.custom.slice().reverse():selCat==='fav'?allActs():ACTS[bk].concat(S.custom.filter(x=>x.band===bk));
-  const l=src.filter(x=>(['all','fav','mine'].includes(selCat)?true:x.c===selCat)&&(selCat!=='fav'||S.fav[x.id])&&(!q||norm(x.t+' '+x.how+' '+x.ma).includes(q)));
-  $('#acount').textContent=l.length+' idée'+(l.length>1?'s':'')+(selCat==='fav'?' en favori, tous âges':selCat==='mine'?' notée'+(l.length>1?'s':'')+' par vous':' pour '+BL[bk]);
-  $('#alist').innerHTML=l.length?l.map(x=>actCard(x,k,x.id===openId)).join(''):`<p class="empty">${selCat==='fav'?'Touche le cœur d\'une activité pour la retrouver ici.':selCat==='mine'?'Les activités que vous notez vous-mêmes arrivent ici. Touche un jour de la semaine sur l\'écran Aujourd\'hui pour en noter une.':'Aucune idée ne correspond.'}</p>`;
+  const src=selCat==='top'?allActs().filter(x=>avgP(x.id)>0).sort((p,q)=>avgP(q.id)-avgP(p.id)):selCat==='mine'?S.custom.slice().reverse():selCat==='fav'?allActs():ACTS[bk].concat(S.custom.filter(x=>x.band===bk));
+  const l=src.filter(x=>(['all','fav','mine','top'].includes(selCat)?true:x.c===selCat)&&(selCat!=='fav'||S.fav[x.id])&&(!q||norm(x.t+' '+x.how+' '+x.ma).includes(q)));
+  $('#acount').textContent=l.length+' idée'+(l.length>1?'s':'')+(selCat==='fav'?' en favori, tous âges':selCat==='top'?' notée'+(l.length>1?'s':'')+', de la plus aimée à la moins aimée':selCat==='mine'?' notée'+(l.length>1?'s':'')+' par vous':' pour '+BL[bk]);
+  $('#alist').innerHTML=l.length?l.map(x=>actCard(x,k,x.id===openId)).join(''):`<p class="empty">${selCat==='fav'?'Touche le cœur d\'une activité pour la retrouver ici.':selCat==='top'?'Après une activité, note s\'il a aimé avec les visages : ses préférées apparaîtront ici.':selCat==='mine'?'Les activités que vous notez vous-mêmes arrivent ici. Touche un jour de la semaine sur l\'écran Aujourd\'hui pour en noter une.':'Aucune idée ne correspond.'}</p>`;
   if(openId){const el=document.getElementById('c-'+openId);openId=null;if(el)setTimeout(()=>el.scrollIntoView({block:'center'}),30)}
 }
 function repas(){
@@ -428,7 +449,7 @@ document.addEventListener('click',e=>{
   else if(a==='fav'){const id=t.dataset.id;if(S.fav[id])delete S.fav[id];else S.fav[id]=1;save();rerender()}
   else if(a==='next'){S.skip={[k]:(S.skip[k]||0)+1};save();render()}
   else if(a==='mnext'){S.mskip={[k]:(S.mskip[k]||0)+1};save();render()}
-  else if(a==='open'){const id=t.dataset.id;selBand=id.split('-')[0];selCat='all';qa='';$('#qa').value='';openId=id;go('eveil')}
+  else if(a==='open'){const id=t.dataset.id,cx=S.custom.find(x=>x.id===id);selBand=cx?cx.band:id.split('-')[0];selCat='all';qa='';$('#qa').value='';openId=id;go('eveil')}
   else if(a==='peek'){selStage='d1';selType='all';go('repas')}
   else if(a==='band'){selBand=t.dataset.k;render()}
   else if(a==='cat'){selCat=t.dataset.k;render()}
@@ -437,7 +458,8 @@ document.addEventListener('click',e=>{
   else if(a==='food'){const f=t.dataset.f,v=S.tasted[f];if(!v)S.tasted[f]={d:k,s:1};else if(v.s<3)v.s++;else delete S.tasted[f];save();render()}
   else if(a==='wk'){wOff=Math.min(0,wOff+ +t.dataset.k);render()}
   else if(a==='day'){selDay=t.dataset.k;qd='';dayPanel();$('#panel').classList.add('on');$('#panel').scrollTop=0}
-  else if(a==='dtog'){const l=S.done[selDay]||(S.done[selDay]=[]),i=l.indexOf(t.dataset.id);i<0?l.push(t.dataset.id):l.splice(i,1);if(!l.length)delete S.done[selDay];save();dayPanel(true);toast(i<0?'Activité ajoutée':'Activité retirée')}
+  else if(a==='dtog'){const l=S.done[selDay]||(S.done[selDay]=[]),i=l.indexOf(t.dataset.id);i<0?l.push(t.dataset.id):(l.splice(i,1),S.rate[selDay]&&delete S.rate[selDay][t.dataset.id]);if(!l.length)delete S.done[selDay];save();dayPanel(true);toast(i<0?'Activité ajoutée':'Activité retirée')}
+  else if(a==='rp'||a==='ra'){const d=t.dataset.d,id=t.dataset.id,v=+t.dataset.v,f=a==='rp'?'p':'a';const m=S.rate[d]||(S.rate[d]={}),r=m[id]||(m[id]={});if(r[f]===v)delete r[f];else r[f]=v;if(!r.p&&!r.a)delete m[id];if(!Object.keys(m).length)delete S.rate[d];save();if(selDay&&$('#panel').classList.contains('on'))dayPanel(true);else rerender();if(f==='p'&&r.p)toast(PL[v])}
   else if(a==='cdu'){cdu=t.dataset.k;document.querySelectorAll('[data-a=cdu]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===cdu))}
   else if(a==='cana'){const tx=$('#ctext').value.trim();if(tx.length<4){toast('Décris l\'activité en quelques mots');return}const bk=bandOf(age(parseD(selDay)).m).k;draft=Object.assign(analyse(tx,bk),{how:tx,bk});$('#cres').innerHTML=draftHTML();$('#cres').scrollIntoView({block:'nearest',behavior:'smooth'})}
   else if(a==='ccat'){if(!draft)return;const t0=$('#ct').value,w0=$('#cwhy').value,wasAuto=w0===draft.why;draft.t=t0;draft.c=t.dataset.k;draft.why=wasAuto?DEFB[draft.c]:w0;if(wasAuto){const L=LEXT.find(x=>x.c===draft.c);const qq=toks(draft.how);const h=LEXT.filter(x=>x.c===draft.c).map(x=>[qq.filter(w=>x.w.has(w)).length,x.b]).sort((p,q)=>q[0]-p[0])[0];if(h&&h[0])draft.why=h[1]}$('#cres').innerHTML=draftHTML()}
@@ -460,6 +482,20 @@ $('#qa').addEventListener('input',e=>{qa=e.target.value;eveil()});
 $('#qr').addEventListener('input',e=>{qr=e.target.value;repas()});
 $('#pbody').addEventListener('input',e=>{if(e.target.id==='qd'){qd=e.target.value;dayPanel(true)}});
 const allActs=()=>Object.values(ACTS).flat().concat(S.custom);
+const FC=['','#e8604c','#f59f3a','#e8b400','#7cbf3f','#22b59a'],PL=['','Pas aimé','Bof','Ça va','Aimé','Adoré'],AL=['','Découvre','Progresse','À l\'aise'];
+const MOUTH=['','M8 16.6Q12 12.6 16 16.6','M8.5 16.2Q12 14.4 15.5 16.2','M8.5 15.4h7','M8.5 14.6Q12 17.2 15.5 14.6','M8 14Q12 19.4 16 14'];
+const face=v=>`<svg viewBox="0 0 24 24" class="ln" style="stroke-width:1.6"><circle cx="12" cy="12" r="9.5"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/><path d="${MOUTH[v]}"/></svg>`;
+const rOf=(d,id)=>(S.rate[d]||{})[id]||{};
+function baro(d,id){const r=rOf(d,id);return `<div class="baro"><span class="bl">Il a aimé ?${r.p?' '+PL[r.p]:''}</span><div class="faces">${[1,2,3,4,5].map(v=>`<button class="face${r.p===v?' on':''}" data-a="rp" data-d="${d}" data-id="${id}" data-v="${v}" style="--fc:${FC[v]}" aria-label="${PL[v]}" aria-pressed="${r.p===v}">${face(v)}</button>`).join('')}</div><span class="bl">Il s'en sort ?</span><div class="chips">${[1,2,3].map(v=>`<button class="chip" data-a="ra" data-d="${d}" data-id="${id}" data-v="${v}" aria-pressed="${r.a===v}">${AL[v]}</button>`).join('')}</div></div>`}
+function hist(id){return Object.keys(S.done).filter(d=>S.done[d].includes(id)).sort().map(d=>({d,...rOf(d,id)}))}
+const sdate=d=>{const x=parseD(d);return x.getDate()+'/'+(x.getMonth()+1)};
+function evo(id,short){const h=hist(id);if(!h.length)return '';const ps=h.filter(x=>x.p),as=h.filter(x=>x.a);
+  let tr='';if(ps.length>=2){const n=Math.min(2,Math.floor(ps.length/2)),f=ps.slice(0,n).reduce((a,b)=>a+b.p,0)/n,l=ps.slice(-n).reduce((a,b)=>a+b.p,0)/n;tr=l-f>=.5?'Il aime de plus en plus.':f-l>=.5?'Il l\'aime un peu moins qu\'au début.':'Toujours le même plaisir.'}
+  let ai='';if(as.length>=2&&as[as.length-1].a>as[0].a)ai=`Il progresse : de « ${AL[as[0].a]} » à « ${AL[as[as.length-1].a]} ».`;else if(as.length)ai='Aujourd\'hui : '+AL[as[as.length-1].a].toLowerCase()+'.';
+  const last=ps.length?ps[ps.length-1]:null;
+  if(short)return `<p class="why" style="margin-top:10px">Faite ${h.length} fois${last?' · la dernière fois : '+PL[last.p].toLowerCase():''}${tr?' · '+tr.toLowerCase().replace(/\.$/,''):''}</p>`;
+  return `<div class="evo"><b style="font-size:15px">Son évolution</b><p style="color:var(--soft)">Faite ${h.length} fois${ps.length?' · notée '+ps.length+' fois':''}</p>${tr?`<p>${tr}</p>`:''}${ai?`<p>${ai}</p>`:''}${ps.length?`<div class="bars">${ps.slice(-10).map(x=>`<div><i style="height:${x.p*14}px;background:${FC[x.p]}"></i>${sdate(x.d)}</div>`).join('')}</div>`:'<p style="color:var(--soft)">Note s\'il a aimé pour voir son évolution ici.</p>'}</div>`}
+function avgP(id){const ps=hist(id).filter(x=>x.p);return ps.length?ps.reduce((a,b)=>a+b.p,0)/ps.length:0}
 const actById=id=>allActs().find(x=>x.id===id);
 /* ---- analyse d'une activité notée à la main ---- */
 const STOP=new Set('les des une un le la de du et en au aux avec pour sur dans par ses son sa mes mon ma nos notre vos votre lui elle il on nous vous ils elles qui que quoi est sont été fait fais faire avons avait puis plus tres très tout tous bien aussi comme pendant apres après avant petit petite petits grand grande peu ensemble jour matin soir midi heure heures minutes minute fois'.split(' '));
@@ -501,7 +537,7 @@ function dayPanel(keep){
   const row=(x,on)=>`<div class="drow"><span class="ico" style="background:${tint(CAT[x.c].c,18)};color:${CAT[x.c].c};width:40px;height:40px;border-radius:13px">${svg(x.c,22,2.2)}</span><div><h4>${esc(x.t)}</h4><small>${x.mine?'Perso · ':''}${CAT[x.c].l} · ${esc(x.du)}</small></div><button class="tg${on?' y':''}" data-a="dtog" data-id="${x.id}" aria-label="${on?'Retirer':'Ajouter'}">${on?'✓':'+'}</button></div>`;
   const q=norm(qd.trim()),ids=new Set(done.map(x=>x.id));
   const pool=(q?allActs():ACTS[bk].concat(S.custom.filter(x=>x.band===bk))).filter(x=>!ids.has(x.id)&&(!q||norm(x.t+' '+x.how).includes(q)));
-  const dl=done.length?done.map(x=>row(x,1)).join(''):'<p class="aide" style="margin:12px 0">Rien de noté pour ce jour. Choisis dans la liste ou décris ce que vous avez fait.</p>';
+  const dl=done.length?done.map(x=>row(x,1)+`<div class="drate">${baro(selDay,x.id)}</div>`).join(''):'<p class="aide" style="margin:12px 0">Rien de noté pour ce jour. Choisis dans la liste ou décris ce que vous avez fait.</p>';
   const pl=`<p class="aide" style="margin:0 0 8px">${q?'Résultats pour tous les âges':'Activités pour '+BL[bk]+', son âge ce jour-là'}</p><div class="grp">${pool.slice(0,60).map(x=>row(x,0)).join('')||'<p class="aide" style="margin:12px 0">Aucune activité ne correspond. Décris-la plus haut pour la noter.</p>'}</div>`;
   if(keep&&$('#dpool')){$('#dh').textContent='Faites ce jour-là ('+done.length+')';$('#dlist').innerHTML=dl;$('#dpool').innerHTML=pl;$('#cres').innerHTML=draftHTML();return}
   draft=null;
